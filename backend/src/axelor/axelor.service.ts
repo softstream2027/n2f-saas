@@ -16,6 +16,7 @@ const M = {
   sequence: "com.axelor.apps.base.db.Sequence",
   hrConfig: "com.axelor.apps.hr.db.HRConfig",
   employee: "com.axelor.apps.hr.db.Employee",
+  employeeVehicle: "com.axelor.apps.hr.db.EmployeeVehicle",
   emailAddress: "com.axelor.message.db.EmailAddress",
   accountConfig: "com.axelor.apps.account.db.AccountConfig",
   account: "com.axelor.apps.account.db.Account",
@@ -113,7 +114,9 @@ export class AxelorService {
     return { id: r.id, activeCompanyId: r.activeCompany?.id ?? r["activeCompany.id"] ?? null };
   }
 
-  async findUserWithExpiry(login: string): Promise<{ id: number; activeCompanyId: number | null; expiresOn?: string | null } | null> {
+  async findUserWithExpiry(
+    login: string,
+  ): Promise<{ id: number; activeCompanyId: number | null; expiresOn?: string | null } | null> {
     const rows = await this.call("POST", `/ws/rest/${M.user}/search`, {
       offset: 0,
       limit: 1,
@@ -196,21 +199,21 @@ export class AxelorService {
   }
 
   createHrConfig(input: {
-  companyId: number;
-  sequenceId: number;
-  expenseReportTemplateId?: number;
-  annualReportTemplateId?: number;
-  kilometricExpenseProduct?: number;
-}) {
-  const data: Json = {
-    company: { id: input.companyId },
-    expenseSequence: { id: input.sequenceId },
-  };
-  if (input.expenseReportTemplateId) data.expenseReportPrintTemplate = { id: input.expenseReportTemplateId };
-  if (input.annualReportTemplateId) data.employeeAnnualReportPrintTemplate = { id: input.annualReportTemplateId };
-  if (input.kilometricExpenseProduct) data.kilometricExpenseProduct = { id: input.kilometricExpenseProduct };
-  return this.create(M.hrConfig, data);
-}
+    companyId: number;
+    sequenceId: number;
+    expenseReportTemplateId?: number;
+    annualReportTemplateId?: number;
+    kilometricExpenseProduct?: number;
+  }) {
+    const data: Json = {
+      company: { id: input.companyId },
+      expenseSequence: { id: input.sequenceId },
+    };
+    if (input.expenseReportTemplateId) data.expenseReportPrintTemplate = { id: input.expenseReportTemplateId };
+    if (input.annualReportTemplateId) data.employeeAnnualReportPrintTemplate = { id: input.annualReportTemplateId };
+    if (input.kilometricExpenseProduct) data.kilometricExpenseProduct = { id: input.kilometricExpenseProduct };
+    return this.create(M.hrConfig, data);
+  }
 
   createUserPartner(input: { name: string; emailAddressId: number; companyId?: number }) {
     const data: Json = {
@@ -222,6 +225,7 @@ export class AxelorService {
     if (input.companyId) data.companySet = [{ id: input.companyId }];
     return this.create(M.partner, data);
   }
+
   // ---------------------------------------------------------------------------
   // Comptabilité d'une société
   // ---------------------------------------------------------------------------
@@ -229,6 +233,7 @@ export class AxelorService {
   async findAccountingConfigId(companyId: number): Promise<number | null> {
     return this.findIdWhere(M.accountConfig, [{ fieldName: "company.id", operator: "=", value: companyId }]);
   }
+
   /** Crée la fiche AccountConfig (coquille vide) si elle n'existe pas. */
   async ensureAccountConfig(companyId: number): Promise<number> {
     const existing = await this.findAccountingConfigId(companyId);
@@ -371,10 +376,10 @@ export class AxelorService {
   }
 
   async productId(code: string) {
-  const id = await this.findId(M.product, "code", code);
-  if (!id) throw new Error(`Produit N2F "${code}" introuvable`);
-  return id;
-}
+    const id = await this.findId(M.product, "code", code);
+    if (!id) throw new Error(`Produit N2F "${code}" introuvable`);
+    return id;
+  }
 
   async groupId(code: string) {
     const id = await this.findId(M.group, "code", code);
@@ -420,9 +425,7 @@ export class AxelorService {
         error?.message ??
         String(error);
       if (/informations comptables|accounting/i.test(bodyMessage)) {
-        this.log.warn(
-          `companySet non appliqué pour Partner ${partnerId} / Company ${companyId}: ${bodyMessage}`,
-        );
+        this.log.warn(`companySet non appliqué pour Partner ${partnerId} / Company ${companyId}: ${bodyMessage}`);
         return;
       }
       throw error;
@@ -465,6 +468,20 @@ export class AxelorService {
     return this.create(M.employee, data);
   }
 
+  // Véhicule de l'employé (barème kilométrique)
+  findEmployeeVehicleId(employeeId: number) {
+    return this.findIdWhere(M.employeeVehicle, [{ fieldName: "employee.id", operator: "=", value: employeeId }]);
+  }
+
+  createEmployeeVehicle(input: { employeeId: number; kilometricAllowParamId: number; startDate?: string }) {
+    const data: Json = {
+      employee: { id: input.employeeId },
+      kilometricAllowParam: { id: input.kilometricAllowParamId },
+    };
+    if (input.startDate) data.startDate = input.startDate;
+    return this.create(M.employeeVehicle, data);
+  }
+
   /** Responsable d'une société : utilisateur actif de la société avec isBpmAdministrator = true. */
   async findCompanyManagerUserId(companyId: number): Promise<number | null> {
     return this.findIdWhere(M.user, [
@@ -474,7 +491,7 @@ export class AxelorService {
     ]);
   }
 
-  // Création de l'utilisateur SANS e-mail N2F : le modèle d'e-mail d'N2F relit transientPassword
+  // Création de l'utilisateur SANS e-mail N2F : le modèle d'e-mail relit transientPassword
   // depuis la base (champ jamais enregistré) et ne peut donc pas contenir le mot de passe.
   // L'e-mail d'accès est envoyé par le backend (MailService) avec plainPassword.
   async createUser(input: {

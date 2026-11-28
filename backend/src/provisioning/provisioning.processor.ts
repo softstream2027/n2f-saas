@@ -226,17 +226,17 @@ export class ProvisioningProcessor extends WorkerHost {
       // 4. Configuration RH de la société
       let hrConfigId = tenant.axelorHrConfigId;
       if (!hrConfigId) {
-        // 🛡️ SÉCURITÉ : On récupère les IDs des modèles d'impression par leur nom si les variables d'env ne sont pas définies
+        // Modèles d'impression : id forcé par l'env, sinon recherche par nom
         const expenseReportTemplateId =
           this.numberEnv("HR_EXPENSE_REPORT_TEMPLATE_ID") ?? (await this.axelor.printingSettingsId("Expense"));
         const annualReportTemplateId =
-          this.numberEnv("HR_ANNUAL_REPORT_TEMPLATE_ID") ?? (await this.axelor.printingSettingsId("EmployeeAnnualReport"));
+          this.numberEnv("HR_ANNUAL_REPORT_TEMPLATE_ID") ??
+          (await this.axelor.printingSettingsId("EmployeeAnnualReport"));
 
-           // Produit « frais kilométriques » : id forcé par l'env, sinon recherche par code
-  const kilometricExpenseProduct =
-    this.numberEnv("HR_KILOMETRIC_PRODUCT_ID") ??
-    (await this.axelor.productId(this.config.get<string>("HR_KILOMETRIC_PRODUCT_CODE", "NDF-0004")));
-
+        // Produit « frais kilométriques » : id forcé par l'env, sinon recherche par code
+        const kilometricExpenseProduct =
+          this.numberEnv("HR_KILOMETRIC_PRODUCT_ID") ??
+          (await this.axelor.productId(this.config.get<string>("HR_KILOMETRIC_PRODUCT_CODE", "NDF-0004")));
 
         hrConfigId =
           (await this.axelor.findHrConfigId(companyId)) ??
@@ -330,6 +330,17 @@ export class ProvisioningProcessor extends WorkerHost {
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorEmployeeId: employeeId } });
         // Lier l'utilisateur à l'employé
         await this.axelor.setUserEmployee(userId, employeeId);
+      }
+
+      // 6.6 Véhicule de l'employé (barème kilométrique), hors du bloc ci-dessus pour être rejoué en cas d'échec.
+      //     Idempotent : rien n'est créé si l'employé a déjà un véhicule.
+      const kilometricAllowParamId = this.numberEnv("HR_KILOMETRIC_ALLOW_PARAM_ID") ?? 2;
+      if (!(await this.axelor.findEmployeeVehicleId(employeeId))) {
+        await this.axelor.createEmployeeVehicle({
+          employeeId,
+          kilometricAllowParamId,
+          startDate: new Date().toISOString().slice(0, 10),
+        });
       }
 
       // 7. Mise à jour finale
