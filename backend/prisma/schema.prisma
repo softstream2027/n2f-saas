@@ -34,8 +34,8 @@ model Tenant {
   stripeCustomerId     String?      @unique
   stripeSubscriptionId String?      @unique
 
-  // Code de société généré UNE fois (inclut une partie de l'id du tenant => jamais partagé entre deux clients)
-  companyCode          String?      @unique
+  // Code Axelor de la société ; plusieurs utilisateurs peuvent appartenir à la même société.
+  companyCode          String?
   axelorPartnerId      Int?
   axelorCompanyId      Int?
   axelorUserId         Int?
@@ -54,6 +54,7 @@ model Tenant {
 
   @@index([email])
   @@index([status, createdAt])
+  @@index([companyCode])
 }
 
 model WebhookEvent {
