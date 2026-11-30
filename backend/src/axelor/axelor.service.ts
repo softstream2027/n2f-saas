@@ -136,14 +136,8 @@ export class AxelorService {
     return this.findId(M.company, "code", code);
   }
 
-  async findCompanyByCodeOrName(code: string, name: string) {
-    const byCode = await this.findId(M.company, "code", code);
-    if (byCode) return byCode;
-    return this.findId(M.company, "name", name);
-  }
-
-  async findCompanyByTaxId(taxId: string): Promise<{ id: number; name: string; country?: string } | null> {
-    const companyId = await this.findIdWhere(M.company, [{ fieldName: "partner.taxNbr", operator: "=", value: taxId }]);
+  async findCompanyByCode(code: string): Promise<{ id: number; name: string; country?: string } | null> {
+    const companyId = await this.findId(M.company, "code", code);
     if (!companyId) return null;
     const [company] = await this.call("GET", `/ws/rest/${M.company}/${companyId}`);
     if (!company) return null;
@@ -157,11 +151,25 @@ export class AxelorService {
     return { id: company.id, name: company.name, country };
   }
 
-  async findCompanyByCodeOrNameOrTaxId(code: string, name: string, taxId?: string) {
-    const byCode = await this.findCompanyByCodeOrName(code, name);
+  async findCompanyByTaxId(taxId: string): Promise<{ id: number; name: string; country?: string } | null> {
+    return this.findCompanyByCode(taxId);
+  }
+
+  async findCompanyByCodeOrName(code: string, name: string) {
+    const byCode = await this.findId(M.company, "code", code);
     if (byCode) return byCode;
-    if (!taxId) return null;
-    return this.findIdWhere(M.company, [{ fieldName: "partner.taxNbr", operator: "=", value: taxId }]);
+    return this.findId(M.company, "name", name);
+  }
+
+  async findCompanyByCodeOrNameOrTaxId(code: string, name: string, taxId?: string) {
+    const byCode = await this.findCompanyByCodeOnly(code);
+    if (byCode) return byCode;
+    if (taxId) return this.findCompanyByCodeOnly(taxId);
+    return null;
+  }
+
+  async findCompanyByCodeOnly(code: string) {
+    return this.findId(M.company, "code", code);
   }
 
   async printingSettingsId(name: string) {

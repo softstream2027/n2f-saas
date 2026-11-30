@@ -136,8 +136,8 @@ export class ProvisioningProcessor extends WorkerHost {
         this.config.get<string>("AXELOR_PRINTING_SETTINGS_NAME", "Default print settings"),
       );
 
-      const companyCode = tenant.companyCode ?? `${slug(tenant.companyName)}-${tenant.id.slice(-6).toUpperCase()}`;
-      if (!tenant.companyCode) {
+      const companyCode = tenant.taxId.trim();
+      if (tenant.companyCode !== companyCode) {
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { companyCode } });
       }
 
@@ -156,19 +156,15 @@ export class ProvisioningProcessor extends WorkerHost {
       let companyId = tenant.axelorCompanyId;
       if (!companyId) {
         if (isJoin) {
-          // Rattachement : on ne crée JAMAIS de société, on retrouve celle du matricule fiscal
-          companyId = (await this.axelor.findCompanyByTaxId(tenant.taxId))?.id ?? null;
+          // Rattachement : on ne crée JAMAIS de société, on la retrouve par son code fiscal
+          companyId = await this.axelor.findCompanyByCodeOnly(companyCode);
           if (!companyId) {
             throw new UnrecoverableError(
-              `Rattachement impossible : aucune société Axelor pour le matricule fiscal "${tenant.taxId}".`,
+              `Rattachement impossible : aucune société Axelor avec le code fiscal "${companyCode}".`,
             );
           }
         } else {
-          companyId = await this.axelor.findCompanyByCodeOrNameOrTaxId(
-            companyCode,
-            tenant.companyName,
-            tenant.taxId,
-          );
+          companyId = await this.axelor.findCompanyByCodeOnly(companyCode);
           if (!companyId) {
             const nameTaken = await this.axelor.companyNameExists(tenant.companyName);
             companyId = await this.axelor.createCompany({
