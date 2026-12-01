@@ -27,6 +27,10 @@ export default function SignupFlow() {
 
   const selectedPlan = useMemo(() => PLANS.find((p) => p.id === form.plan) ?? PLANS[0], [form.plan]);
   const isJoin = mode === "join";
+  const visiblePlans = useMemo(
+    () => PLANS.filter((plan) => plan.product === (isJoin ? "employee" : "enterprise")),
+    [isJoin],
+  );
 
   const set =
     (k: keyof typeof INITIAL) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -36,7 +40,11 @@ export default function SignupFlow() {
   useEffect(() => {
     const onSelect = (e: Event) => {
       const id = (e as CustomEvent<string>).detail;
-      if (PLANS.some((p) => p.id === id)) setForm((prev) => ({ ...prev, plan: id }));
+      const plan = PLANS.find((p) => p.id === id);
+      if (plan) {
+        setMode(plan.product === "employee" ? "join" : "new");
+        setForm((prev) => ({ ...prev, plan: id }));
+      }
     };
     window.addEventListener(PLAN_EVENT, onSelect);
     return () => window.removeEventListener(PLAN_EVENT, onSelect);
@@ -257,7 +265,7 @@ export default function SignupFlow() {
         <fieldset className="group">
           <legend>3. Votre formule</legend>
           <div className="plan-options">
-            {PLANS.map((plan) => (
+            {visiblePlans.map((plan) => (
               <label key={plan.id} className={`plan-option${form.plan === plan.id ? " on" : ""}`}>
                 <input
                   type="radio"
