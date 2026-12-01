@@ -16,10 +16,10 @@ export class RegisterDto {
   @Length(2, 150, { message: "Le nom de la société doit contenir entre 2 et 150 caractères." })
   companyName?: string;
 
-  /** Matricule fiscal / UID / n° TVA */
+  /** Code Societe (CHE) / UID / n° TVA */
   @Transform(trim)
-  @IsString({ message: "Le matricule fiscal doit être une chaîne de caractères." })
-  @Length(3, 30, { message: "Le matricule fiscal doit contenir entre 3 et 30 caractères." })
+  @IsString({ message: "Le Code Societe (CHE) doit être une chaîne de caractères." })
+  @Length(3, 30, { message: "Le Code Societe (CHE) doit contenir entre 3 et 30 caractères." })
   taxId: string;
 
   @Transform(trim)

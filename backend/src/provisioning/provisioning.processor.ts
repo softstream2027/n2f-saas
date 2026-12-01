@@ -88,7 +88,7 @@ export class ProvisioningProcessor extends WorkerHost {
    * Deux parcours :
    *  - nouvelle société (simpleUser = false) : société créée, utilisateur du groupe AXELOR_CLIENT_GROUP_MANAGER (HRM),
    *    isBpmAdministrator = true sur l'utilisateur et hrManager = true sur l'employé ;
-   *  - rattachement (simpleUser = true) : société EXISTANTE (retrouvée par matricule fiscal), utilisateur du groupe
+   *  - rattachement (simpleUser = true) : société EXISTANTE (retrouvée par Code Societe (CHE) ), utilisateur du groupe
    *    AXELOR_CLIENT_GROUP_USER (mobile.hr), employé avec managerUser = responsable de la société.
    */
   private async provision(job: Job<{ jobId?: string; tenantId: string }>) {

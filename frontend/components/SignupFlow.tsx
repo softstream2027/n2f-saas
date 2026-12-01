@@ -49,7 +49,7 @@ export default function SignupFlow() {
     if (next === "new") setForm((prev) => ({ ...prev, companyName: "", country: "TN" }));
   }
 
-  // Rattachement : retrouve la société à partir du matricule fiscal.
+  // Rattachement : retrouve la société à partir du Code Societe (CHE).
   useEffect(() => {
     if (!isJoin || form.taxId.trim().length < 3) {
       setLookup({ state: "idle" });
@@ -155,14 +155,14 @@ export default function SignupFlow() {
 
           {isJoin && (
             <p className="hint">
-              Saisissez le matricule fiscal : la société et le pays sont retrouvés automatiquement. Le responsable
+              Saisissez le Code Societe (CHE) : la société et le pays sont retrouvés automatiquement. Le responsable
               crée la société, les autres utilisateurs viennent s’y rattacher.
             </p>
           )}
 
           <div className="grid">
             <div className="field">
-              <label htmlFor="taxId">Matricule fiscal</label>
+              <label htmlFor="taxId">Code Societe (CHE)</label>
               <input
                 id="taxId"
                 required
@@ -195,13 +195,13 @@ export default function SignupFlow() {
                 value={form.companyName}
                 onChange={set("companyName")}
                 readOnly={isJoin}
-                placeholder={isJoin ? "Retrouvé grâce au matricule fiscal" : undefined}
+                placeholder={isJoin ? "Retrouvé grâce au Code Societe (CHE)" : undefined}
               />
               {isJoin && (
                 <p id="lookup-status" className={`status-line ${lookup.state}`} role="status" aria-live="polite">
                   {lookup.state === "loading" && "Recherche de la société…"}
                   {lookup.state === "found" && `Société trouvée : ${lookup.companyName}.`}
-                  {lookup.state === "notfound" && "Aucune société ne correspond à ce matricule fiscal. Vérifiez la saisie."}
+                  {lookup.state === "notfound" && "Aucune société ne correspond à ce Code Societe (CHE). Vérifiez la saisie."}
                   {lookup.state === "error" && "La recherche est momentanément indisponible. Réessayez dans un instant."}
                 </p>
               )}

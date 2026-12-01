@@ -78,7 +78,7 @@ export class TenantsService {
     if (dto.simpleUser) {
       const company = await this.resolveCompanyByTaxId(taxId, login);
       if (!company) {
-        throw new BadRequestException("Aucun compte société n’a été trouvé pour ce matricule fiscal.");
+        throw new BadRequestException("Aucun compte société n’a été trouvé pour ce Code Societe (CHE).");
       }
       if (company.hasActiveOffer && company.expiresOn) {
         throw new BadRequestException(
