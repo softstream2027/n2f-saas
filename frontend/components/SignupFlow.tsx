@@ -237,7 +237,7 @@ export default function SignupFlow() {
             </div>
 
             <div className="field full">
-              <label htmlFor="login">Nom / Prenom</label>
+              <label htmlFor="login">Nom / Prénom</label>
               <input
                 id="login"
                 required
