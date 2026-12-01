@@ -48,7 +48,7 @@ export class TenantsService {
 
     const result: { companyName: string; country: string; expiresOn?: string; hasActiveOffer?: boolean; canProceed?: boolean } = {
       companyName: company.name,
-      country: company.country ?? "TN",
+      country: company.country ?? "CH",
     };
 
     if (login && login.trim()) {
@@ -133,7 +133,7 @@ export class TenantsService {
     }
 
     // 3. Création du tenant (sans mot de passe)
-    const normalizedCountry = country || "TN";
+    const normalizedCountry = country || "CH";
     const tenant = await this.prisma.tenant.create({
       data: {
         companyName,

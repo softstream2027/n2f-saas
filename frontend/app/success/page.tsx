@@ -98,7 +98,7 @@ function SuccessContent() {
         <h1>Votre espace est prêt{info.companyName ? ` : ${info.companyName}` : ""}</h1>
         <p className="lead">Connectez-vous avec les identifiants ci-dessous.</p>
         <dl className="creds">
-          <div><dt>Login</dt><dd className="num">{info.login ?? "—"}</dd></div>
+          <div><dt>Nom / Prenom</dt><dd className="num">{info.login ?? "—"}</dd></div>
           <div><dt>Mot de passe temporaire</dt><dd>Envoyé à {info.email ?? "votre adresse e-mail"}</dd></div>
         </dl>
         <p className="fineprint">Aucun e-mail ? Vérifiez vos courriers indésirables avant de contacter le support.</p>

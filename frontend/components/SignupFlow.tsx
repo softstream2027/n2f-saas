@@ -15,7 +15,7 @@ type Lookup =
   | { state: "notfound" }
   | { state: "error" };
 
-const INITIAL = { companyName: "", taxId: "", country: "TN", email: "", login: "", plan: "enterprise-monthly" };
+const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", login: "", plan: "enterprise-monthly" };
 
 export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
@@ -54,7 +54,7 @@ export default function SignupFlow() {
         ...prev,
         plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : "employee-monthly"),
         companyName: next === "new" ? "" : prev.companyName,
-        country: next === "new" ? "TN" : prev.country,
+        country: next === "new" ? "CH" : prev.country,
       };
     });
   }

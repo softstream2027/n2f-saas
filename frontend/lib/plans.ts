@@ -61,7 +61,7 @@ export const INCLUDED = [
 ];
 
 export const COUNTRIES: [string, string][] = [
-  ["TN", "Tunisie"], ["CH", "Suisse"], ["FR", "France"], ["BE", "Belgique"],
+  ["CH", "Suisse"], ["FR", "France"], ["BE", "Belgique"],["TN", "Tunisie"], 
   ["DE", "Allemagne"], ["NL", "Pays-Bas"], ["MA", "Maroc"], ["DZ", "Algérie"],
 ];
 
