@@ -67,8 +67,9 @@ export class WebhooksController {
     return { received: true };
   }
 
+  
   /** Fin de la période payée d'un abonnement (mensuel, trimestriel, semestriel ou annuel : Stripe le sait). */
-  private async periodEnd(subscriptionId: string | null): Promise<Date | null> {
+    private async periodEnd(subscriptionId: string | null): Promise<Date | null> {
     if (!subscriptionId) return null;
     try {
       const sub = await this.stripe.subscriptions.retrieve(subscriptionId);
