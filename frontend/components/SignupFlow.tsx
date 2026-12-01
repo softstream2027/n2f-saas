@@ -15,7 +15,7 @@ type Lookup =
   | { state: "notfound" }
   | { state: "error" };
 
-const INITIAL = { companyName: "", taxId: "", country: "TN", email: "", login: "", plan: "starter" };
+const INITIAL = { companyName: "", taxId: "", country: "TN", email: "", login: "", plan: "enterprise-monthly" };
 
 export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
@@ -46,7 +46,17 @@ export default function SignupFlow() {
     setMode(next);
     setError("");
     setLookup({ state: "idle" });
-    if (next === "new") setForm((prev) => ({ ...prev, companyName: "", country: "TN" }));
+    setForm((prev) => {
+      const billing = PLANS.find((plan) => plan.id === prev.plan)?.billing ?? "monthly";
+      const product = next === "new" ? "enterprise" : "employee";
+      const matchingPlan = PLANS.find((plan) => plan.product === product && plan.billing === billing);
+      return {
+        ...prev,
+        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : "employee-monthly"),
+        companyName: next === "new" ? "" : prev.companyName,
+        country: next === "new" ? "TN" : prev.country,
+      };
+    });
   }
 
   // Rattachement : retrouve la société à partir du Code Societe (CHE).

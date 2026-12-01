@@ -1,10 +1,56 @@
-export type Plan = { id: string; label: string; price: string; period: string; audience: string };
+export type Plan = {
+  id: string;
+  label: string;
+  price: string;
+  period: string;
+  audience: string;
+  product: "enterprise" | "employee";
+  billing: "monthly" | "annual";
+};
 
-// ⚠ Source unique des formules affichées. Vérifiez que les prix correspondent à ceux configurés dans Stripe.
+const envPrice = (name: string, fallback: string) =>
+  process.env[name]?.trim() || fallback;
+
+const CURRENCY = process.env.NEXT_PUBLIC_STRIPE_CURRENCY?.trim() || "CHF";
+
+// ⚠ Les montants sont lus depuis .env et doivent correspondre aux Price configurés dans Stripe.
 export const PLANS: Plan[] = [
-  { id: "starter", label: "Starter", price: "49 €", period: "/ mois", audience: "Pour les PME qui démarrent" },
-  { id: "business", label: "Business", price: "149 €", period: "/ mois", audience: "Pour les organisations en croissance" },
-  { id: "production", label: "Production", price: "349 €", period: "/ mois", audience: "Pour un environnement complet" },
+  {
+    id: "enterprise-monthly",
+    label: "Entreprise — Mensuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_ENTERPRISE_MONTHLY", "20")} ${CURRENCY}`,
+    period: "/ mois",
+    audience: "Pour créer et administrer une société",
+    product: "enterprise",
+    billing: "monthly",
+  },
+  {
+    id: "enterprise-annual",
+    label: "Entreprise — Annuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_ENTERPRISE_ANNUAL", "220")} ${CURRENCY}`,
+    period: "/ an",
+    audience: "Pour créer et administrer une société",
+    product: "enterprise",
+    billing: "annual",
+  },
+  {
+    id: "employee-monthly",
+    label: "Employé — Mensuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_EMPLOYEE_MONTHLY", "9")} ${CURRENCY}`,
+    period: "/ mois",
+    audience: "Pour rejoindre une société existante",
+    product: "employee",
+    billing: "monthly",
+  },
+  {
+    id: "employee-annual",
+    label: "Employé — Annuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_EMPLOYEE_ANNUAL", "99")} ${CURRENCY}`,
+    period: "/ an",
+    audience: "Pour rejoindre une société existante",
+    product: "employee",
+    billing: "annual",
+  },
 ];
 
 export const INCLUDED = [

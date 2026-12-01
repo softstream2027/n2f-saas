@@ -18,11 +18,12 @@ export class BillingService {
 
   private getPriceId(plan: string) {
     const map: Record<string, string | undefined> = {
-      starter: this.config.get("STRIPE_PRICE_STARTER"),
-      business: this.config.get("STRIPE_PRICE_BUSINESS"),
-      production: this.config.get("STRIPE_PRICE_PRODUCTION"),
+      "enterprise-monthly": this.config.get("STRIPE_PRICE_ENTERPRISE_MONTHLY"),
+      "enterprise-annual": this.config.get("STRIPE_PRICE_ENTERPRISE_ANNUAL"),
+      "employee-monthly": this.config.get("STRIPE_PRICE_EMPLOYEE_MONTHLY"),
+      "employee-annual": this.config.get("STRIPE_PRICE_EMPLOYEE_ANNUAL"),
     };
-    if (!map[plan]) throw new NotFoundException(`Plan inconnu : ${plan}`);
+    if (!map[plan]) throw new NotFoundException(`Plan ou tarif Stripe non configuré : ${plan}`);
     return map[plan];
   }
 

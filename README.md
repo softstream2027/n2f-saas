@@ -15,7 +15,7 @@ Flux : formulaire → paiement Stripe → validation webhook → création autom
 
 ## Mise en route
 1. `cp .env.example .env` et remplir les variables (clé : `openssl rand -base64 32`).
-2. **Stripe** : créer un compte Stripe, configurer les prix d'abonnement (`STRIPE_PRICE_STARTER`, `STRIPE_PRICE_BUSINESS`, `STRIPE_PRICE_PRODUCTION`) et le webhook `https://VOTRE-API/api/webhooks/stripe` avec les événements `checkout.session.completed`, `invoice.payment_failed`, `customer.subscription.deleted`.
+2. **Stripe** : créer les catalogues « Entreprise » et « Employé », chacun avec un tarif mensuel et un tarif annuel. Configurer leurs quatre Price IDs (`STRIPE_PRICE_ENTERPRISE_MONTHLY`, `STRIPE_PRICE_ENTERPRISE_ANNUAL`, `STRIPE_PRICE_EMPLOYEE_MONTHLY`, `STRIPE_PRICE_EMPLOYEE_ANNUAL`) ainsi que les montants affichés du frontend dans le fichier `.env`, puis configurer le webhook `https://VOTRE-API/api/webhooks/stripe` avec les événements `checkout.session.completed`, `invoice.payment_failed`, `customer.subscription.deleted`.
 3. **Axelor** : créer le groupe `CLIENT_ADMIN` (droits métier limités) et un utilisateur technique `saas-provisioner` (création Partner/Company/User, lecture Currency/Group, modification User). Vérifier que les devises (TND, EUR, CHF…) existent.
 4. `docker compose up -d --build` → http://localhost:3000
 5. Tester en mode test Stripe, puis passer en production avec les clés live.
@@ -211,4 +211,3 @@ Allez dans Settings > Secrets and variables > Actions et ajoutez :
     NEXT_PUBLIC_STRIPE_PUBLIC_KEY
 
     NEXT_PUBLIC_AXELOR_URL
-    

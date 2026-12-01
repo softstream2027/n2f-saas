@@ -16,9 +16,10 @@ export const cfg = {
     webhookSecret: required("STRIPE_WEBHOOK_SECRET"),
     publicKey: required("NEXT_PUBLIC_STRIPE_PUBLIC_KEY"),
     priceIds: {
-      starter: required("STRIPE_PRICE_STARTER"),
-      business: required("STRIPE_PRICE_BUSINESS"),
-      production: required("STRIPE_PRICE_PRODUCTION"),
+      "enterprise-monthly": required("STRIPE_PRICE_ENTERPRISE_MONTHLY"),
+      "enterprise-annual": required("STRIPE_PRICE_ENTERPRISE_ANNUAL"),
+      "employee-monthly": required("STRIPE_PRICE_EMPLOYEE_MONTHLY"),
+      "employee-annual": required("STRIPE_PRICE_EMPLOYEE_ANNUAL"),
     },
   },
   axelor: {
@@ -38,7 +39,12 @@ export const cfg = {
   },
 };
 
-export const PLAN_KEYS = ["starter", "business", "production"] as const;
+export const PLAN_KEYS = [
+  "enterprise-monthly",
+  "enterprise-annual",
+  "employee-monthly",
+  "employee-annual",
+] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 export const stripePlanId = (plan: string) => cfg.stripe.priceIds[plan as PlanKey];
 
