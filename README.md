@@ -1,3 +1,7 @@
+docker compose up -d --build
+
+docker logs --tail 50 softstream-saas-backend-1 2>&1 || true
+
 stripe listen --forward-to localhost:4000/api/webhooks/stripe --events checkout.session.completed,invoice.payment_failed,customer.subscription.deleted
 
 # SoftStream SaaS — portail d'inscription + provisioning Axelor

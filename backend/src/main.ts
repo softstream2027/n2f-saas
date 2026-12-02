@@ -13,6 +13,7 @@ const allowedOrigins = new Set(
     "https://softstream.taysirflow.duckdns.org",
     "https://api.taysirflow.duckdns.org",
     "https://taysirflow.duckdns.org",
+    "http://192.168.1.12:8080/axelor-erp",
   ].filter(Boolean) as string[],
 );
 

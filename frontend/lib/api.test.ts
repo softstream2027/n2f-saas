@@ -6,7 +6,7 @@ import { resolveApiBase, readJsonResponse } from "./api";
 test("resolveApiBase prefers the current origin on public domains", () => {
   assert.equal(
     resolveApiBase("http://localhost:4000", "softstream.taysirflow.duckdns.org", "https:"),
-    "https://softstream.taysirflow.duckdns.org",
+    "https://softstream.taysirflow.duckdns.org","http://192.168.1.12:8080/axelor-erp",
   );
   assert.equal(
     resolveApiBase("http://localhost:4000", "localhost", "http:"),
