@@ -21,6 +21,9 @@ const M = {
   accountConfig: "com.axelor.apps.account.db.AccountConfig",
   account: "com.axelor.apps.account.db.Account",
   product: "com.axelor.apps.base.db.Product",
+  productFamily: "com.axelor.apps.base.db.ProductFamily",
+  accountManagement: "com.axelor.apps.account.db.AccountManagement",
+  tax: "com.axelor.apps.account.db.Tax",
 };
 
 // Configuration comptable figée (valeurs relevées dans l'interface N2F)
@@ -577,5 +580,145 @@ export class AxelorService {
 
   createEmailAddress(address: string) {
     return this.create(M.emailAddress, { address });
+  }
+
+  /** Copie les configurations comptables des familles de produits depuis une société modèle vers une société cible. */
+  async copyProductFamilyAccountManagement(companyId: number, templateCompanyCode = "AXE"): Promise<number> {
+    const [targetCompany] = await this.call("GET", `/ws/rest/${M.company}/${companyId}`);
+    if (!targetCompany) throw new Error(`Société cible ${companyId} introuvable`);
+
+    let templateCompanyId = await this.findId(M.company, "code", templateCompanyCode);
+    if (!templateCompanyId) {
+      const [defaultTemplateCompany] = await this.call("GET", `/ws/rest/${M.company}/1`);
+      if (!defaultTemplateCompany) {
+        throw new Error(`Société modèle "${templateCompanyCode}" introuvable et société modèle par défaut id=1 inexistante dans N2F`);
+      }
+      templateCompanyId = 1;
+      this.log.warn(`Société modèle "${templateCompanyCode}" introuvable : utilisation de la société id=1 par défaut`);
+    }
+
+    const families = await this.call("POST", `/ws/rest/${M.productFamily}/search`, {
+      offset: 0,
+      limit: 100,
+      fields: ["id", "code", "name", "accountManagementList"],
+      data: { operator: "and", criteria: [] },
+    });
+
+    let copied = 0;
+    for (const family of families) {
+      const familyId = family.id;
+
+      const targetExisting = await this.findIdWhere(M.accountManagement, [
+        { fieldName: "company.id", operator: "=", value: companyId },
+        { fieldName: "productFamily.id", operator: "=", value: familyId },
+      ]);
+      if (targetExisting) continue;
+
+      const sourceRows = await this.call("POST", `/ws/rest/${M.accountManagement}/search`, {
+        offset: 0,
+        limit: 1,
+        fields: [
+          "id", "version", "name", "company", "productFamily", "typeSelect", "chargeOnOriginalAccount",
+          "purchaseAccount", "saleAccount", "purchFixedAssetsAccount",
+          "purchaseTaxVatSystem1Account", "purchaseTaxVatSystem2Account",
+          "saleTaxVatSystem1Account", "saleTaxVatSystem2Account",
+          "purchFixedAssetsTaxVatSystem1Account", "purchFixedAssetsTaxVatSystem2Account",
+          "purchaseTaxSet", "saleTaxSet", "cashAccount", "globalAccountingCashAccount",
+          "vatPendingAccount", "purchVatRegulationAccount", "saleVatRegulationAccount",
+          "yearEndBonusPurchaseAccount", "yearEndBonusSaleAccount", "analyticDistributionTemplate",
+        ],
+        data: {
+          operator: "and",
+          criteria: [
+            { fieldName: "company.id", operator: "=", value: templateCompanyId },
+            { fieldName: "productFamily.id", operator: "=", value: familyId },
+          ],
+        },
+      });
+      const source = sourceRows[0];
+      if (!source) continue;
+
+      const accountFields = [
+        "purchaseAccount", "saleAccount", "purchFixedAssetsAccount",
+        "purchaseTaxVatSystem1Account", "purchaseTaxVatSystem2Account",
+        "saleTaxVatSystem1Account", "saleTaxVatSystem2Account",
+        "purchFixedAssetsTaxVatSystem1Account", "purchFixedAssetsTaxVatSystem2Account",
+        "cashAccount", "globalAccountingCashAccount", "vatPendingAccount",
+        "purchVatRegulationAccount", "saleVatRegulationAccount",
+        "yearEndBonusPurchaseAccount", "yearEndBonusSaleAccount",
+      ];
+
+      const data: Json = {
+        name: targetCompany.name || family.name,
+        company: { id: companyId },
+        productFamily: { id: familyId },
+        typeSelect: source.typeSelect ?? 1,
+        chargeOnOriginalAccount: source.chargeOnOriginalAccount ?? false,
+      };
+
+      for (const field of accountFields) {
+        const sourceAccount = source[field];
+        if (!sourceAccount?.code) continue;
+        const targetAccountId = await this.findAccountIdByTemplateCode(companyId, sourceAccount.code);
+        if (targetAccountId) data[field] = { id: targetAccountId };
+      }
+
+      for (const field of ["purchaseTaxSet", "saleTaxSet"] as const) {
+        const taxSet = Array.isArray(source[field]) ? source[field] : [];
+        const mapped: Json[] = [];
+        for (const tax of taxSet) {
+          if (!tax?.code) continue;
+          const taxId = await this.findId(M.tax, "code", tax.code);
+          if (taxId) mapped.push({ id: taxId });
+        }
+        if (mapped.length) data[field] = mapped;
+      }
+
+      if (source.analyticDistributionTemplate?.id) {
+        data.analyticDistributionTemplate = { id: source.analyticDistributionTemplate.id };
+      }
+
+      const accountManagementId = await this.create(M.accountManagement, data);
+
+      const [freshFamily] = await this.call("GET", `/ws/rest/${M.productFamily}/${familyId}`);
+      if (freshFamily) {
+        const list = Array.isArray(freshFamily.accountManagementList)
+          ? freshFamily.accountManagementList.map((item: any) => ({ id: item.id })).filter((item: Json) => item.id)
+          : [];
+        if (!list.some((item: Json) => item.id === accountManagementId)) {
+          list.push({ id: accountManagementId });
+          await this.call("POST", `/ws/rest/${M.productFamily}/${familyId}`, {
+            data: { id: familyId, version: freshFamily.version, accountManagementList: list },
+          });
+        }
+      }
+
+      copied++;
+    }
+
+    this.log.log(`AccountManagement copié pour ${copied} famille(s) comptable(s) de la société ${companyId}`);
+    return copied;
+  }
+
+  /** Retrouve le compte cible à partir d'un code de compte modèle (625100_AXE -> 625100_<nouveauCode> ou 625100). */
+  private async findAccountIdByTemplateCode(companyId: number, templateCode: string): Promise<number | null> {
+    const baseCode = templateCode.includes("_") ? templateCode.split("_")[0] : templateCode;
+
+    const exact = await this.findIdWhere(M.account, [
+      { fieldName: "company.id", operator: "=", value: companyId },
+      { fieldName: "code", operator: "=", value: templateCode },
+    ]);
+    if (exact) return exact;
+
+    const prefixed = await this.findIdWhere(M.account, [
+      { fieldName: "company.id", operator: "=", value: companyId },
+      { fieldName: "code", operator: "like", value: `${baseCode}%` },
+    ]);
+    if (prefixed) return prefixed;
+
+    return this.findIdWhere(M.account, [
+      { fieldName: "company.id", operator: "=", value: companyId },
+      { fieldName: "code", operator: "=", value: baseCode },
+    ]);
   }
 }

@@ -1,4 +1,15 @@
-docker compose up -d --build
+docker-compose up -d --build
+
+stripe listen --forward-to localhost:4000/api/webhooks/stripe \
+  --events checkout.session.completed,invoice.payment_failed,customer.subscription.deleted
+
+  Remplacez dans .env :
+
+STRIPE_WEBHOOK_SECRET=whsec_le_secret_affiche_par_stripe_listen
+
+Puis redémarrez :
+
+docker-compose up -d --build backend
 
 docker logs --tail 50 softstream-saas-backend-1 2>&1 || true
 

@@ -193,6 +193,9 @@ export class ProvisioningProcessor extends WorkerHost {
       }
 
       await this.axelor.setupAccounting(companyId);
+      if (!isJoin) {
+        await this.axelor.copyProductFamilyAccountManagement(companyId);
+      }
 
       // Rattachement économique du tiers partenaire à la société active
       if (partnerId) {

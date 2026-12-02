@@ -83,7 +83,15 @@ export class WebhooksController {
   private async findTenant(ids: { tenantId?: string | null; subscriptionId?: string | null; customerId?: string | null }) {
     if (ids.tenantId) {
       const t = await this.prisma.tenant.findUnique({ where: { id: ids.tenantId } });
-      if (t) return t;
+      if (t) {
+        if (ids.customerId && t.stripeCustomerId !== ids.customerId) {
+          await this.prisma.tenant.update({
+            where: { id: t.id },
+            data: { stripeCustomerId: ids.customerId },
+          }).catch(() => undefined);
+        }
+        return t;
+      }
     }
     if (ids.subscriptionId) {
       const t = await this.prisma.tenant.findUnique({ where: { stripeSubscriptionId: ids.subscriptionId } });
@@ -92,6 +100,26 @@ export class WebhooksController {
     if (ids.customerId) {
       const t = await this.prisma.tenant.findUnique({ where: { stripeCustomerId: ids.customerId } });
       if (t) return t;
+
+      // Dernier recours : retrouver le tenant via les métadonnées du customer Stripe.
+      try {
+        const customer = await this.stripe.customers.retrieve(ids.customerId);
+        if (!customer.deleted) {
+          const customerTenantId = customer.metadata?.tenantId;
+          if (customerTenantId) {
+            const tenant = await this.prisma.tenant.findUnique({ where: { id: customerTenantId } });
+            if (tenant) {
+              await this.prisma.tenant.update({
+                where: { id: tenant.id },
+                data: { stripeCustomerId: ids.customerId },
+              });
+              return tenant;
+            }
+          }
+        }
+      } catch (e) {
+        this.log.warn(`Impossible de lire le customer Stripe ${ids.customerId} : ${(e as Error).message}`);
+      }
     }
     return null;
   }
@@ -112,8 +140,10 @@ export class WebhooksController {
           customerId: str(session.customer),
         });
         if (!tenant) {
-          this.log.error(`Paiement reçu (session ${session.id}) mais aucun tenant correspondant : à traiter à la main.`);
-          break;
+          this.log.error(
+            `Paiement reçu (session ${session.id}, customer ${str(session.customer)}, tenantId ${session.metadata?.tenantId ?? "absent"}) mais aucun tenant correspondant : nouvel essai Stripe requis.`,
+          );
+          throw new Error(`Tenant introuvable pour la session Stripe ${session.id}`);
         }
         const subscriptionId = str(session.subscription) ?? tenant.stripeSubscriptionId;
         const currentPeriodEnd = await this.periodEnd(subscriptionId);
