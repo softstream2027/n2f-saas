@@ -608,11 +608,10 @@ export class AxelorService {
     for (const family of families) {
       const familyId = family.id;
 
-      const targetExisting = await this.findIdWhere(M.accountManagement, [
+      const targetExistingId = await this.findIdWhere(M.accountManagement, [
         { fieldName: "company.id", operator: "=", value: companyId },
         { fieldName: "productFamily.id", operator: "=", value: familyId },
       ]);
-      if (targetExisting) continue;
 
       const sourceRows = await this.call("POST", `/ws/rest/${M.accountManagement}/search`, {
         offset: 0,
@@ -658,8 +657,18 @@ export class AxelorService {
 
       for (const field of accountFields) {
         const sourceAccount = source[field];
-        if (!sourceAccount?.code) continue;
-        const targetAccountId = await this.findAccountIdByTemplateCode(companyId, sourceAccount.code);
+        if (!sourceAccount) continue;
+
+        // La relation REST peut contenir seulement { id } : on charge alors Account.code.
+        const sourceAccountCode = await this.getAccountCode(sourceAccount);
+        if (!sourceAccountCode) continue;
+
+        // Exemple source AXE : 625100_AXE -> recherche cible 625100 ou 625100_<code cible>.
+        const targetAccountId = await this.findAccountIdByTemplateCode(
+          companyId,
+          sourceAccountCode,
+          typeof targetCompany.code === "string" ? targetCompany.code : undefined,
+        );
         if (targetAccountId) data[field] = { id: targetAccountId };
       }
 
@@ -678,7 +687,17 @@ export class AxelorService {
         data.analyticDistributionTemplate = { id: source.analyticDistributionTemplate.id };
       }
 
-      const accountManagementId = await this.create(M.accountManagement, data);
+      let accountManagementId: number;
+      if (targetExistingId) {
+        const [existing] = await this.call("GET", `/ws/rest/${M.accountManagement}/${targetExistingId}`);
+        data.id = targetExistingId;
+        data.version = existing?.version;
+        await this.call("POST", `/ws/rest/${M.accountManagement}/${targetExistingId}`, { data });
+        accountManagementId = targetExistingId;
+        this.log.log(`AccountManagement réparé pour la famille ${familyId}, société ${companyId}`);
+      } else {
+        accountManagementId = await this.create(M.accountManagement, data);
+      }
 
       const [freshFamily] = await this.call("GET", `/ws/rest/${M.productFamily}/${familyId}`);
       if (freshFamily) {
@@ -700,25 +719,40 @@ export class AxelorService {
     return copied;
   }
 
+  /** Lit le code d'un compte source lorsque REST ne fournit que sa relation { id }. */
+  private async getAccountCode(account: any): Promise<string | null> {
+    if (!account) return null;
+    if (typeof account.code === "string" && account.code) return account.code;
+    if (!account.id) return null;
+    const [row] = await this.call("GET", `/ws/rest/${M.account}/${account.id}`);
+    return typeof row?.code === "string" && row.code ? row.code : null;
+  }
+
   /** Retrouve le compte cible à partir d'un code de compte modèle (625100_AXE -> 625100_<nouveauCode> ou 625100). */
-  private async findAccountIdByTemplateCode(companyId: number, templateCode: string): Promise<number | null> {
+  private async findAccountIdByTemplateCode(
+    companyId: number,
+    templateCode: string,
+    targetCompanyCode?: string,
+  ): Promise<number | null> {
     const baseCode = templateCode.includes("_") ? templateCode.split("_")[0] : templateCode;
 
-    const exact = await this.findIdWhere(M.account, [
-      { fieldName: "company.id", operator: "=", value: companyId },
-      { fieldName: "code", operator: "=", value: templateCode },
-    ]);
-    if (exact) return exact;
+    const candidates = [
+      templateCode,
+      targetCompanyCode ? `${baseCode}_${targetCompanyCode}` : null,
+      baseCode,
+    ].filter((code): code is string => Boolean(code));
 
-    const prefixed = await this.findIdWhere(M.account, [
-      { fieldName: "company.id", operator: "=", value: companyId },
-      { fieldName: "code", operator: "like", value: `${baseCode}%` },
-    ]);
-    if (prefixed) return prefixed;
+    for (const code of candidates) {
+      const exact = await this.findIdWhere(M.account, [
+        { fieldName: "company.id", operator: "=", value: companyId },
+        { fieldName: "code", operator: "=", value: code },
+      ]);
+      if (exact) return exact;
+    }
 
     return this.findIdWhere(M.account, [
       { fieldName: "company.id", operator: "=", value: companyId },
-      { fieldName: "code", operator: "=", value: baseCode },
+      { fieldName: "code", operator: "like", value: `${baseCode}%` },
     ]);
   }
 }
