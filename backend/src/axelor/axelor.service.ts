@@ -372,12 +372,12 @@ export class AxelorService {
   /** Comptabilité complète d'une société, idempotente : config, plan comptable + exercice, compte salarié. */
   async setupAccounting(companyId: number): Promise<void> {
     await this.ensureAccountConfig(companyId);
-    if (!(await this.hasChartOfAccounts(companyId))) {
+  /* juste pour tester  if (!(await this.hasChartOfAccounts(companyId))) {
       await this.importAccountingConfiguration(companyId);
       if (!(await this.hasChartOfAccounts(companyId))) {
         throw new Error(`Import comptable exécuté mais aucun compte trouvé pour la société ${companyId}.`);
       }
-    }
+    }*/
     await this.ensureEmployeeAccount(companyId);
   }
 
