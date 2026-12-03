@@ -256,18 +256,18 @@ export class AxelorService {
     if (!existingId) {
       return this.create(M.accountConfig, {
         company: { id: companyId },
-        isImportAccountChartOnly: "Y",
+        isImportAccountChartOnly: true,
       });
     }
 
     const [existing] = await this.call("GET", `/ws/rest/${M.accountConfig}/${existingId}`);
     if (!existing) throw new Error(`AccountConfig ${existingId} introuvable`);
-    if (existing.isImportAccountChartOnly !== "Y") {
+    if (existing.isImportAccountChartOnly !== true) {
       await this.call("POST", `/ws/rest/${M.accountConfig}/${existingId}`, {
         data: {
           id: existingId,
           version: existing.version,
-          isImportAccountChartOnly: "Y",
+          isImportAccountChartOnly: true,
         },
       });
     }
