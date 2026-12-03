@@ -250,11 +250,28 @@ export class AxelorService {
     return this.findIdWhere(M.accountConfig, [{ fieldName: "company.id", operator: "=", value: companyId }]);
   }
 
-  /** Crée la fiche AccountConfig (coquille vide) si elle n'existe pas. */
+  /** Crée ou met à jour la fiche AccountConfig en limitant l'import au seul plan comptable. */
   async ensureAccountConfig(companyId: number): Promise<number> {
-    const existing = await this.findAccountingConfigId(companyId);
-    if (existing) return existing;
-    return this.create(M.accountConfig, { company: { id: companyId } });
+    const existingId = await this.findAccountingConfigId(companyId);
+    if (!existingId) {
+      return this.create(M.accountConfig, {
+        company: { id: companyId },
+        isImportAccountChartOnly: "Y",
+      });
+    }
+
+    const [existing] = await this.call("GET", `/ws/rest/${M.accountConfig}/${existingId}`);
+    if (!existing) throw new Error(`AccountConfig ${existingId} introuvable`);
+    if (existing.isImportAccountChartOnly !== "Y") {
+      await this.call("POST", `/ws/rest/${M.accountConfig}/${existingId}`, {
+        data: {
+          id: existingId,
+          version: existing.version,
+          isImportAccountChartOnly: "Y",
+        },
+      });
+    }
+    return existingId;
   }
 
   /** Vrai si le plan comptable est importé en entier : on teste la présence du compte salarié (421000). */
