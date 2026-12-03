@@ -758,16 +758,16 @@ export class AxelorService {
     ]);
   }
 
-  /** Ajoute les types comptables de dette au journal bancaire BNQ de la société. */
-  async ensureJournalDebtAccountTypes(companyId: number): Promise<void> {
+  /** Ajoute les types comptables de dette au journal demandé de la société. */
+  async ensureJournalDebtAccountTypes(companyId: number, journalCode = "BNQ"): Promise<void> {
     const journalId = await this.findIdWhere(M.journal, [
       { fieldName: "company.id", operator: "=", value: companyId },
-      { fieldName: "code", operator: "=", value: "BNQ" },
+      { fieldName: "code", operator: "=", value: journalCode },
     ]);
-    if (!journalId) throw new Error(`Journal BNQ introuvable pour la société ${companyId}`);
+    if (!journalId) throw new Error(`Journal ${journalCode} introuvable pour la société ${companyId}`);
 
     const [journal] = await this.call("GET", `/ws/rest/${M.journal}/${journalId}`);
-    if (!journal) throw new Error(`Journal BNQ ${journalId} introuvable`);
+    if (!journal) throw new Error(`Journal ${journalCode} ${journalId} introuvable`);
 
     const debtTypes = await this.call("POST", `/ws/rest/${M.accountType}/search`, {
       offset: 0,
@@ -803,7 +803,7 @@ export class AxelorService {
     });
 
     this.log.log(
-      `Journal BNQ ${journalId} : ${validAccountTypeSet.length} type(s) comptable(s) debt ajouté(s) pour la société ${companyId}`,
+      `Journal ${journalCode} ${journalId} : ${validAccountTypeSet.length} type(s) comptable(s) debt ajouté(s) pour la société ${companyId}`,
     );
   }
 }

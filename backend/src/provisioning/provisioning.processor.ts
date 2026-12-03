@@ -342,9 +342,10 @@ export class ProvisioningProcessor extends WorkerHost {
         });
       }
 
-      // 7. Types comptables « dette » autorisés sur le journal bancaire BNQ
+      // 7. Types comptables « dette » autorisés sur les journaux BNQ et ACH
       if (!isJoin) {
-        await this.axelor.ensureJournalDebtAccountTypes(companyId);
+        await this.axelor.ensureJournalDebtAccountTypes(companyId, "BNQ");
+        await this.axelor.ensureJournalDebtAccountTypes(companyId, "ACH");
       }
 
       // 8. Mise à jour finale
