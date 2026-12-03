@@ -27,6 +27,7 @@ const M = {
   journal: "com.axelor.apps.account.db.Journal",
   accountType: "com.axelor.apps.account.db.AccountType",
   bankDetails: "com.axelor.apps.base.db.BankDetails",
+  bankAddress: "com.axelor.apps.base.db.BankAddress",
 };
 
 // Configuration comptable figée (valeurs relevées dans l'interface N2F)
@@ -826,7 +827,6 @@ export class AxelorService {
         bankDetailsId = await this.create(M.bankDetails, {
           code: companyCode,
           label: `RIB ${companyName}`,
-          bankAddress: companyName,
           partner: { id: partnerId },
           ownerName: companyName,
         });
