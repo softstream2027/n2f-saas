@@ -342,7 +342,12 @@ export class ProvisioningProcessor extends WorkerHost {
         });
       }
 
-      // 7. Mise à jour finale
+      // 7. Types comptables « dette » autorisés sur le journal bancaire BNQ
+      if (!isJoin) {
+        await this.axelor.ensureJournalDebtAccountTypes(companyId);
+      }
+
+      // 8. Mise à jour finale
       await this.prisma.tenant.update({
         where: { id: tenantId },
         data: { status: "ACTIVE", lastError: null, provisionedAt: tenant.provisionedAt ?? new Date() },

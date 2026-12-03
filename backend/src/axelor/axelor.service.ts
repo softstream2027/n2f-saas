@@ -24,6 +24,8 @@ const M = {
   productFamily: "com.axelor.apps.base.db.ProductFamily",
   accountManagement: "com.axelor.apps.account.db.AccountManagement",
   tax: "com.axelor.apps.account.db.Tax",
+  journal: "com.axelor.apps.account.db.Journal",
+  accountType: "com.axelor.apps.account.db.AccountType",
 };
 
 // Configuration comptable figée (valeurs relevées dans l'interface N2F)
@@ -754,5 +756,54 @@ export class AxelorService {
       { fieldName: "company.id", operator: "=", value: companyId },
       { fieldName: "code", operator: "like", value: `${baseCode}%` },
     ]);
+  }
+
+  /** Ajoute les types comptables de dette au journal bancaire BNQ de la société. */
+  async ensureJournalDebtAccountTypes(companyId: number): Promise<void> {
+    const journalId = await this.findIdWhere(M.journal, [
+      { fieldName: "company.id", operator: "=", value: companyId },
+      { fieldName: "code", operator: "=", value: "BNQ" },
+    ]);
+    if (!journalId) throw new Error(`Journal BNQ introuvable pour la société ${companyId}`);
+
+    const [journal] = await this.call("GET", `/ws/rest/${M.journal}/${journalId}`);
+    if (!journal) throw new Error(`Journal BNQ ${journalId} introuvable`);
+
+    const debtTypes = await this.call("POST", `/ws/rest/${M.accountType}/search`, {
+      offset: 0,
+      limit: 100,
+      fields: ["id", "technicalTypeSelect"],
+      data: {
+        operator: "and",
+        criteria: [{ fieldName: "technicalTypeSelect", operator: "=", value: "debt" }],
+      },
+    });
+    if (!debtTypes.length) throw new Error("Aucun AccountType avec technicalTypeSelect=debt introuvable");
+
+    const currentIds = new Set(
+      (Array.isArray(journal.validAccountTypeSet) ? journal.validAccountTypeSet : [])
+        .map((item: any) => item?.id)
+        .filter((id: any) => typeof id === "number"),
+    );
+
+    const validAccountTypeSet = debtTypes
+      .map((type) => ({ id: type.id }))
+      .filter((type) => type.id);
+
+    for (const type of validAccountTypeSet) {
+      currentIds.add(type.id);
+    }
+
+    await this.call("POST", `/ws/rest/${M.journal}/${journalId}`, {
+      data: {
+        id: journalId,
+        version: journal.version,
+        validAccountTypeSet: Array.from(currentIds).map((id) => ({ id })),
+      },
+    });
+
+    this.log.log(
+      `Journal BNQ ${journalId} : ${validAccountTypeSet.length} type(s) comptable(s) debt ajouté(s) pour la société ${companyId}`,
+    );
   }
 }
