@@ -26,6 +26,7 @@ const M = {
   tax: "com.axelor.apps.account.db.Tax",
   journal: "com.axelor.apps.account.db.Journal",
   accountType: "com.axelor.apps.account.db.AccountType",
+  bankDetails: "com.axelor.apps.base.db.BankDetails",
 };
 
 // Configuration comptable figée (valeurs relevées dans l'interface N2F)
@@ -805,5 +806,51 @@ export class AxelorService {
     this.log.log(
       `Journal ${journalCode} ${journalId} : ${validAccountTypeSet.length} type(s) comptable(s) debt ajouté(s) pour la société ${companyId}`,
     );
+  }
+
+  /** Crée les informations bancaires minimales de la société si elles n'existent pas encore. */
+  async ensureCompanyBankDetails(companyId: number, partnerId: number, companyName: string, companyCode: string): Promise<number> {
+    const [company] = await this.call("GET", `/ws/rest/${M.company}/${companyId}`);
+    if (!company) throw new Error(`Société ${companyId} introuvable`);
+
+    let bankDetailsId = company.defaultBankDetails?.id ?? null;
+
+    if (!bankDetailsId) {
+      const existingId = await this.findIdWhere(M.bankDetails, [
+        { fieldName: "partner.id", operator: "=", value: partnerId },
+        { fieldName: "code", operator: "=", value: companyCode },
+      ]);
+      if (existingId) {
+        bankDetailsId = existingId;
+      } else {
+        bankDetailsId = await this.create(M.bankDetails, {
+          code: companyCode,
+          label: `RIB ${companyName}`,
+          bankAddress: companyName,
+          partner: { id: partnerId },
+          ownerName: companyName,
+        });
+      }
+    }
+
+    const bankDetailsList = Array.isArray(company.bankDetailsList)
+      ? company.bankDetailsList.map((item: any) => ({ id: item?.id })).filter((item: any) => item.id)
+      : [];
+
+    if (!bankDetailsList.some((item: any) => item.id === bankDetailsId)) {
+      bankDetailsList.push({ id: bankDetailsId });
+    }
+
+    await this.call("POST", `/ws/rest/${M.company}/${companyId}`, {
+      data: {
+        id: companyId,
+        version: company.version,
+        bankDetailsList,
+        defaultBankDetails: { id: bankDetailsId },
+      },
+    });
+
+    this.log.log(`RIB bancaire par défaut défini pour la société ${companyId} (BankDetails ${bankDetailsId})`);
+    return bankDetailsId;
   }
 }

@@ -179,6 +179,8 @@ export class ProvisioningProcessor extends WorkerHost {
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorCompanyId: companyId } });
       }
 
+     
+
       // Rattachement : le responsable de la société (isBpmAdministrator) doit exister, vérifié AVANT de créer quoi que ce soit
       let managerUserId: number | undefined;
       if (isJoin) {
@@ -346,6 +348,17 @@ export class ProvisioningProcessor extends WorkerHost {
       if (!isJoin) {
         await this.axelor.ensureJournalDebtAccountTypes(companyId, "BNQ");
         await this.axelor.ensureJournalDebtAccountTypes(companyId, "ACH");
+      }
+
+     // 7.1 Informations bancaires de la société : RIB par défaut et liste des RIB.
+      // Un BankDetails existe déjà sur une société retrouvée/rattachée : l'appel reste idempotent.
+      if (!isJoin) {
+        await this.axelor.ensureCompanyBankDetails(
+          companyId,
+          partnerId as number,
+          tenant.companyName,
+          companyCode,
+        );
       }
 
       // 8. Mise à jour finale
