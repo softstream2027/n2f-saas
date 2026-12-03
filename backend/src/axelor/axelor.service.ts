@@ -27,6 +27,7 @@ const M = {
   journal: "com.axelor.apps.account.db.Journal",
   accountType: "com.axelor.apps.account.db.AccountType",
   bankDetails: "com.axelor.apps.base.db.BankDetails",
+  bank: "com.axelor.apps.base.db.Bank",
   bankAddress: "com.axelor.apps.base.db.BankAddress",
 };
 
@@ -824,12 +825,42 @@ export class AxelorService {
       if (existingId) {
         bankDetailsId = existingId;
       } else {
-        bankDetailsId = await this.create(M.bankDetails, {
+        const bankId = await this.findId(M.bank, "code", "BBBBFRPPXXX");
+        if (!bankId) throw new Error("Banque par défaut BBBBFRPPXXX introuvable dans N2F");
+
+        const currencyId = await this.currencyId("CHF");
+        const journalId = await this.findIdWhere(M.journal, [
+          { fieldName: "company.id", operator: "=", value: companyId },
+          { fieldName: "code", operator: "=", value: "BNQ" },
+        ]);
+
+        const bankAccountId = await this.findIdWhere(M.account, [
+          { fieldName: "company.id", operator: "=", value: companyId },
+          { fieldName: "code", operator: "like", value: "512100%" },
+        ]);
+
+        const data: Json = {
           code: companyCode,
           label: `RIB ${companyName}`,
           partner: { id: partnerId },
+          company: { id: companyId },
           ownerName: companyName,
-        });
+          bank: { id: bankId },
+          currency: { id: currencyId },
+          iban: "FR0000000000000000000000",
+          bic: "BBBBFRPPXXX",
+          bankCode: "00000",
+          sortCode: "00000",
+          accountNbr: "00000000000",
+          bbanKey: "00",
+          ibanBic: "FR0000000000000000000000 BBBBFRPPXXX",
+          active: true,
+          isDefault: true,
+        };
+        if (journalId) data.journal = { id: journalId };
+        if (bankAccountId) data.bankAccount = { id: bankAccountId };
+
+        bankDetailsId = await this.create(M.bankDetails, data);
       }
     }
 
