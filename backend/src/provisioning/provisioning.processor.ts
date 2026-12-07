@@ -188,6 +188,8 @@ export class ProvisioningProcessor extends WorkerHost {
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorCompanyId: companyId } });
       }
 
+      await this.axelor.setupAccounting(companyId);
+
       // Rattachement : le responsable de la société (isBpmAdministrator) doit exister, vérifié AVANT de créer quoi que ce soit
       let managerUserId: number | undefined;
       if (isJoin) {
@@ -266,11 +268,6 @@ export class ProvisioningProcessor extends WorkerHost {
           }
         }
         managerUserId = foundIndividualManager ?? undefined;
-      }
-
-      await this.axelor.setupAccounting(companyId);
-      if (!isJoin) {
-        await this.axelor.copyProductFamilyAccountManagement(companyId);
       }
 
       // Rattachement économique du tiers partenaire à la société active
