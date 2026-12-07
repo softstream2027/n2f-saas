@@ -195,9 +195,55 @@ export class ProvisioningProcessor extends WorkerHost {
         managerUserId = found;
       }
 
-      // Administration par défaut de la société particulière PRT_2027
+      // Administration par défaut uniquement lors de la création initiale de PRT_2027
       if (isIndividual) {
-        const foundIndividualManager = await this.axelor.findCompanyManagerUserId(companyId);
+        let foundIndividualManager = await this.axelor.findCompanyManagerUserId(companyId);
+        if (createdIndividualCompany && !foundIndividualManager) {
+          const fixedLogin = "admin_PRT_2027";
+          const fixedEmail = "PRT_2027@gmail.com";
+          const fixedPassword = "Prt!!!2027";
+          const existingAdmin = await this.axelor.findUser(fixedLogin);
+
+          if (existingAdmin) {
+            if (existingAdmin.activeCompanyId !== companyId) {
+              throw new UnrecoverableError(`L'utilisateur ${fixedLogin} existe déjà dans une autre société Axelor.`);
+            }
+            foundIndividualManager = existingAdmin.id;
+          } else {
+            const fixedEmailAddressId = await this.axelor.createEmailAddress(fixedEmail);
+            const fixedPartnerId = await this.axelor.createUserPartner({
+              name: fixedLogin,
+              emailAddressId: fixedEmailAddressId,
+              companyId,
+            });
+            const fixedEmployeeId = await this.axelor.createEmployee({
+              name: fixedLogin,
+              email: fixedEmail,
+              companyId,
+              contactPartnerId: fixedPartnerId,
+              hrManager: true,
+            });
+            const fixedManagerGroupCode = this.config.get<string>("AXELOR_CLIENT_GROUP_MANAGER", "HRM");
+            const fixedManagerGroupId = await this.axelor.groupId(fixedManagerGroupCode);
+            const { activateOn, expiresOn } = accessWindow(tenant.currentPeriodEnd, this.graceDays());
+
+            const adminResult = await this.axelor.createUser({
+              login: fixedLogin,
+              name: fixedLogin,
+              email: fixedEmail,
+              companyId,
+              groupId: fixedManagerGroupId,
+              partnerId: fixedPartnerId,
+              employeeId: fixedEmployeeId,
+              isBpmAdministrator: true,
+              activateOn: toAxelorDate(activateOn, this.validityType()),
+              expiresOn: toAxelorDate(expiresOn, this.validityType()),
+              plainPassword: fixedPassword,
+            });
+            foundIndividualManager = adminResult.userId;
+            await this.axelor.setUserEmployee(adminResult.userId, fixedEmployeeId);
+          }
+        }
         managerUserId = foundIndividualManager ?? undefined;
       }
 
@@ -300,7 +346,7 @@ export class ProvisioningProcessor extends WorkerHost {
             companyId,
             groupId,
             partnerId: userPartnerId,
-            isBpmAdministrator: !isJoin, // responsable de la société = premier inscrit
+            isBpmAdministrator: isJoin ? false : (isIndividual ? false : true),
             activateOn: toAxelorDate(activateOn, this.validityType()),
             expiresOn: toAxelorDate(expiresOn, this.validityType()),
           });
@@ -332,7 +378,7 @@ export class ProvisioningProcessor extends WorkerHost {
           email: tenant.email,
           companyId,
           contactPartnerId: userPartnerId,
-          hrManager: !isJoin,
+          hrManager: isIndividual ? false : !isJoin,
           managerUserId,
         });
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorEmployeeId: employeeId } });
