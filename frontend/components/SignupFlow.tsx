@@ -15,7 +15,7 @@ type Lookup =
   | { state: "notfound" }
   | { state: "error" };
 
-const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", login: "", plan: "enterprise-monthly" };
+const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", name: "", plan: "enterprise-monthly" };
 
 export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
@@ -78,7 +78,7 @@ export default function SignupFlow() {
       setLookup({ state: "loading" });
       try {
         const params = new URLSearchParams({ taxId: form.taxId.trim() });
-        if (form.login.trim()) params.set("login", form.login.trim());
+        if (form.email.trim()) params.set("login", form.email.trim().toLowerCase());
         const res = await fetch(`${API}/api/signup/company?${params.toString()}`, { signal: ctrl.signal });
         if (!res.ok) return setLookup({ state: "error" });
         const text = await res.text();
@@ -101,7 +101,7 @@ export default function SignupFlow() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [isJoin, form.taxId, form.login]);
+  }, [isJoin, form.taxId, form.email]);
 
   const blockedByOffer = lookup.state === "found" && lookup.hasActiveOffer;
   const canSubmit = !loading && !blockedByOffer && (!isJoin || lookup.state === "found") && acceptedTerms;
@@ -245,19 +245,17 @@ export default function SignupFlow() {
             </div>
 
             <div className="field full">
-              <label htmlFor="login">Nom / Prénom</label>
+              <label htmlFor="name">Nom / Prénom</label>
               <input
-                id="login"
+                id="name"
                 required
-                pattern="[A-Za-z0-9._\-]{4,40}"
-                title="4 à 40 caractères : lettres, chiffres, point, tiret et tiret bas"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={form.login}
-                onChange={set("login")}
+                minLength={2}
+                maxLength={100}
+                autoComplete="name"
+                value={form.name}
+                onChange={set("name")}
               />
-              <p className="field-help">4 à 40 caractères : lettres, chiffres, point, tiret, tiret bas.</p>
+              <p className="field-help">Ce nom sera affiché dans Axelor.</p>
             </div>
           </div>
         </fieldset>

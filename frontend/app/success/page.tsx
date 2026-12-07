@@ -10,7 +10,7 @@ const POLL_MS = 4000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 const MAX_ERRORS = 5;
 
-type StatusResponse = { status?: string; login?: string; email?: string; companyName?: string };
+type StatusResponse = { status?: string; login?: string; name?: string; email?: string; companyName?: string };
 type StepState = "done" | "active" | "waiting";
 
 function Step({ state, title, text }: { state: StepState; title: string; text: string }) {
@@ -31,7 +31,7 @@ function SuccessContent() {
   const apiUrl = resolveApiBase();
 
   const [status, setStatus] = useState("PROVISIONING");
-  const [info, setInfo] = useState<{ login?: string; email?: string; companyName?: string }>({});
+  const [info, setInfo] = useState<{ login?: string; name?: string; email?: string; companyName?: string }>({});
   const [stalled, setStalled] = useState(false);
   const [notFound, setNotFound] = useState(false);
 
@@ -53,7 +53,7 @@ function SuccessContent() {
         const data = await readJsonResponse<StatusResponse>(res);
         errors = 0;
         setStatus(data.status ?? "PROVISIONING");
-        if (data.login) setInfo({ login: data.login, email: data.email, companyName: data.companyName });
+        if (data.login) setInfo({ login: data.login, name: data.name, email: data.email, companyName: data.companyName });
         if (data.status === "ACTIVE" || data.status === "FAILED") return;
       } catch {
         // Une coupure réseau ponctuelle ne doit pas arrêter le suivi.
@@ -98,7 +98,8 @@ function SuccessContent() {
         <h1>Votre espace est prêt{info.companyName ? ` : ${info.companyName}` : ""}</h1>
         <p className="lead">Connectez-vous avec les identifiants ci-dessous.</p>
         <dl className="creds">
-          <div><dt>Nom / Prenom</dt><dd className="num">{info.login ?? "—"}</dd></div>
+          <div><dt>Nom / Prénom</dt><dd className="num">{info.name ?? "—"}</dd></div>
+          <div><dt>E-mail professionnel / login</dt><dd className="num">{info.login ?? "—"}</dd></div>
           <div><dt>Mot de passe temporaire</dt><dd>Envoyé à {info.email ?? "votre adresse e-mail"}</dd></div>
         </dl>
         <p className="fineprint">Aucun e-mail ? Vérifiez vos courriers indésirables avant de contacter le support.</p>

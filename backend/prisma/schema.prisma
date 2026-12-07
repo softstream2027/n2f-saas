@@ -29,6 +29,7 @@ model Tenant {
   // L'unicité utile est contrôlée dans TenantsService (statuts actifs) ; le login reste unique (il est global dans Axelor).
   email                String
   login                String       @unique
+  name                 String       @default("")
   status               TenantStatus @default(PENDING_PAYMENT)
 
   stripeCustomerId     String?      @unique

@@ -257,8 +257,8 @@ export class ProvisioningProcessor extends WorkerHost {
         this.logger.log(`Création de l'EmailAddress pour ${tenant.email}...`);
         const emailAddressId = await this.axelor.createEmailAddress(tenant.email);
 
-        this.logger.log(`Création du Tiers pour ${tenant.login}...`);
-        userPartnerId = await this.axelor.createUserPartner({ name: tenant.login, emailAddressId, companyId });
+        this.logger.log(`Création du Tiers pour ${tenant.name || tenant.login}...`);
+        userPartnerId = await this.axelor.createUserPartner({ name: tenant.name || tenant.login, emailAddressId, companyId });
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorUserPartnerId: userPartnerId } });
       }
       const userPartner = await this.axelor.getPartner(userPartnerId);
@@ -288,7 +288,7 @@ export class ProvisioningProcessor extends WorkerHost {
 
           const userResult = await this.axelor.createUser({
             login: tenant.login,
-            name: tenant.login,
+            name: tenant.name || tenant.login,
             email: tenant.email,
             companyId,
             groupId,
@@ -321,7 +321,7 @@ export class ProvisioningProcessor extends WorkerHost {
       if (!employeeId) {
         this.logger.log(`Création de la fiche employé pour ${tenant.login}...`);
         employeeId = await this.axelor.createEmployee({
-          name: tenant.login,
+          name: tenant.name || tenant.login,
           email: tenant.email,
           companyId,
           contactPartnerId: userPartnerId,

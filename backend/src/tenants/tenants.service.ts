@@ -67,10 +67,11 @@ export class TenantsService {
 
   async register(dto: RegisterDto) {
     const email = dto.email.toLowerCase();
-    const login = dto.login.toLowerCase();
+    const login = email;
+    const name = dto.name.trim();
     const taxId = dto.taxId.trim();
 
-    if (RESERVED_LOGINS.has(login)) throw new ConflictException(GENERIC_CONFLICT);
+    if (RESERVED_LOGINS.has(email.split("@")[0])) throw new ConflictException(GENERIC_CONFLICT);
 
     let companyName = dto.companyName?.trim() ?? "";
     let country = dto.country?.trim().toUpperCase() ?? "";
@@ -144,6 +145,7 @@ export class TenantsService {
         plan: dto.plan,
         email,
         login,
+        name,
         simpleUser: Boolean(dto.simpleUser),
       },
     });
@@ -166,10 +168,10 @@ export class TenantsService {
   async status(tenantId: string) {
     const t = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { status: true, login: true, email: true, companyName: true },
+      select: { status: true, login: true, email: true, name: true, companyName: true },
     });
     if (!t) throw new NotFoundException("Inscription introuvable.");
     if (t.status !== "ACTIVE") return { status: t.status };
-    return { status: t.status, login: t.login, companyName: t.companyName, email: maskEmail(t.email) };
+    return { status: t.status, login: t.login, name: t.name, companyName: t.companyName, email: maskEmail(t.email) };
   }
 }

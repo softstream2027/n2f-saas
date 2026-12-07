@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from "class-validator";
+import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from "class-validator";
 import { PLAN_KEYS } from "../config";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
@@ -38,8 +38,9 @@ export class RegisterDto {
   email: string;
 
   @Transform(trim)
-  @Matches(/^[A-Za-z0-9._-]{4,40}$/, { message: "Le login doit contenir entre 4 et 40 caractères (lettres, chiffres, . _ -)." })
-  login: string;
+  @IsString({ message: "Le nom / prénom doit être une chaîne de caractères." })
+  @Length(2, 100, { message: "Le nom / prénom doit contenir entre 2 et 100 caractères." })
+  name: string;
 
   // Le champ password n'est plus requis : le mot de passe est généré par Axelor et envoyé par e-mail.
   @IsIn(PLAN_KEYS as unknown as string[], { message: "Le plan sélectionné est invalide." })
