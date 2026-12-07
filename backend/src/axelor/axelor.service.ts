@@ -890,4 +890,12 @@ export class AxelorService {
     this.log.log(`RIB bancaire par défaut défini pour la société ${companyId} (BankDetails ${bankDetailsId})`);
     return bankDetailsId;
   }
+
+  async setUserBpmAdministrator(userId: number, enabled = true): Promise<void> {
+    const [current] = await this.call("GET", `/ws/rest/${M.user}/${userId}`);
+    if (!current) throw new Error(`Utilisateur N2F ${userId} introuvable`);
+    await this.call("POST", `/ws/rest/${M.user}/${userId}`, {
+      data: { id: userId, version: current.version, isBpmAdministrator: enabled },
+    });
+  }
 }

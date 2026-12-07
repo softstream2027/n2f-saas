@@ -206,7 +206,7 @@ export class ProvisioningProcessor extends WorkerHost {
       // Administration par défaut uniquement lors de la création initiale de PRT_2027
       if (isIndividual) {
         let foundIndividualManager = await this.axelor.findCompanyManagerUserId(companyId);
-        if ((createdIndividualCompany || tenant.axelorIndividualCompanyInitialized) && !foundIndividualManager) {
+        if (!foundIndividualManager) {
           const fixedLogin = "admin_PRT_2027";
           const fixedEmail = "PRT_2027@gmail.com";
           const fixedPassword = "Prt!!!2027";
@@ -217,6 +217,7 @@ export class ProvisioningProcessor extends WorkerHost {
               throw new UnrecoverableError(`L'utilisateur ${fixedLogin} existe déjà dans une autre société Axelor.`);
             }
             foundIndividualManager = existingAdmin.id;
+            await this.axelor.setUserBpmAdministrator(existingAdmin.id, true);
             if (!existingAdmin.employeeId) {
               const partnerIdForAdmin = existingAdmin.partnerId ?? await this.axelor.createUserPartner({
                 name: fixedLogin,
