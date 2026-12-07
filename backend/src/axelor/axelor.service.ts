@@ -110,16 +110,21 @@ export class AxelorService {
     return (await this.findId(M.user, "email", email)) !== null;
   }
 
-  async findUser(login: string): Promise<{ id: number; activeCompanyId: number | null } | null> {
+  async findUser(login: string): Promise<{ id: number; activeCompanyId: number | null; employeeId: number | null; partnerId: number | null } | null> {
     const rows = await this.call("POST", `/ws/rest/${M.user}/search`, {
       offset: 0,
       limit: 1,
-      fields: ["id", "activeCompany"],
+      fields: ["id", "activeCompany", "employee", "partner"],
       data: { operator: "and", criteria: [{ fieldName: "code", operator: "=", value: login }] },
     });
     const r = rows[0];
     if (!r) return null;
-    return { id: r.id, activeCompanyId: r.activeCompany?.id ?? r["activeCompany.id"] ?? null };
+    return {
+      id: r.id,
+      activeCompanyId: r.activeCompany?.id ?? r["activeCompany.id"] ?? null,
+      employeeId: r.employee?.id ?? r["employee.id"] ?? null,
+      partnerId: r.partner?.id ?? r["partner.id"] ?? null,
+    };
   }
 
   async findUserWithExpiry(

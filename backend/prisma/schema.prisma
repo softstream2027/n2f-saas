@@ -44,6 +44,7 @@ model Tenant {
   axelorHrConfigId     Int?
   axelorUserPartnerId  Int?
   axelorEmployeeId     Int?
+  axelorIndividualCompanyInitialized Boolean @default(false)
 
   // Fin de la période payée (accès conservé jusqu'à cette date après une résiliation)
   currentPeriodEnd     DateTime?
