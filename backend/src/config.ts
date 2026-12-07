@@ -20,6 +20,8 @@ export const cfg = {
       "enterprise-annual": required("STRIPE_PRICE_ENTERPRISE_ANNUAL"),
       "employee-monthly": required("STRIPE_PRICE_EMPLOYEE_MONTHLY"),
       "employee-annual": required("STRIPE_PRICE_EMPLOYEE_ANNUAL"),
+      "particulier-monthly": required("STRIPE_PRICE_Particulier_MONTHLY"),
+      "particulier-annual": required("STRIPE_PRICE_Particulier_ANNUAL"),
     },
   },
   axelor: {
@@ -44,6 +46,8 @@ export const PLAN_KEYS = [
   "enterprise-annual",
   "employee-monthly",
   "employee-annual",
+  "particulier-monthly",
+  "particulier-annual",
 ] as const;
 export type PlanKey = (typeof PLAN_KEYS)[number];
 export const stripePlanId = (plan: string) => cfg.stripe.priceIds[plan as PlanKey];

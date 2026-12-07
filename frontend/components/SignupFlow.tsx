@@ -6,7 +6,7 @@ import { COUNTRIES, INCLUDED, PLAN_EVENT, PLANS } from "@/lib/plans";
 
 const API = resolveApiBase();
 
-type Mode = "new" | "join";
+type Mode = "new" | "join" | "individual";
 
 type Lookup =
   | { state: "idle" }
@@ -27,10 +27,12 @@ export default function SignupFlow() {
 
   const selectedPlan = useMemo(() => PLANS.find((p) => p.id === form.plan) ?? PLANS[0], [form.plan]);
   const isJoin = mode === "join";
-  const visiblePlans = useMemo(
-    () => PLANS.filter((plan) => plan.product === (isJoin ? "employee" : "enterprise")),
-    [isJoin],
-  );
+  const isIndividual = mode === "individual";
+  const visiblePlans = useMemo(() => {
+    if (isJoin) return PLANS.filter((plan) => plan.product === "employee");
+    if (isIndividual) return PLANS.filter((plan) => plan.product === "individual");
+    return PLANS.filter((plan) => plan.product === "enterprise");
+  }, [isJoin, isIndividual]);
 
   const set =
     (k: keyof typeof INITIAL) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -42,7 +44,7 @@ export default function SignupFlow() {
       const id = (e as CustomEvent<string>).detail;
       const plan = PLANS.find((p) => p.id === id);
       if (plan) {
-        setMode(plan.product === "employee" ? "join" : "new");
+        setMode(plan.product === "employee" ? "join" : plan.product === "individual" ? "individual" : "new");
         setForm((prev) => ({ ...prev, plan: id }));
       }
     };
@@ -56,12 +58,13 @@ export default function SignupFlow() {
     setLookup({ state: "idle" });
     setForm((prev) => {
       const billing = PLANS.find((plan) => plan.id === prev.plan)?.billing ?? "monthly";
-      const product = next === "new" ? "enterprise" : "employee";
+      const product = next === "new" ? "enterprise" : next === "join" ? "employee" : "individual";
       const matchingPlan = PLANS.find((plan) => plan.product === product && plan.billing === billing);
       return {
         ...prev,
-        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : "employee-monthly"),
-        companyName: next === "new" ? "" : prev.companyName,
+        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
+        taxId: next === "individual" ? "PRT_2027" : prev.taxId,
+        companyName: next === "new" ? "" : next === "individual" ? "Particulier" : prev.companyName,
         country: next === "new" ? "CH" : prev.country,
       };
     });
@@ -119,7 +122,7 @@ export default function SignupFlow() {
       const res = await fetch(`${API}/api/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, simpleUser: isJoin }),
+        body: JSON.stringify({ ...form, simpleUser: isJoin || isIndividual }),
       });
       const data = await readJsonResponse<{ tenantId?: string; checkoutUrl?: string; message?: string | string[] }>(res);
       if (!res.ok) {
@@ -158,13 +161,17 @@ export default function SignupFlow() {
       <form className="form" onSubmit={submit} noValidate={false}>
         <fieldset className="segmented">
           <legend className="sr-only">Type d’inscription</legend>
-          <label className={!isJoin ? "on" : ""}>
-            <input type="radio" name="mode" checked={!isJoin} onChange={() => changeMode("new")} />
+          <label className={!isJoin && !isIndividual ? "on" : ""}>
+            <input type="radio" name="mode" checked={!isJoin && !isIndividual} onChange={() => changeMode("new")} />
             Nouvelle société
           </label>
           <label className={isJoin ? "on" : ""}>
             <input type="radio" name="mode" checked={isJoin} onChange={() => changeMode("join")} />
             Rejoindre une société
+          </label>
+          <label className={isIndividual ? "on" : ""}>
+            <input type="radio" name="mode" checked={isIndividual} onChange={() => changeMode("individual")} />
+            Particulier
           </label>
         </fieldset>
 
@@ -189,13 +196,14 @@ export default function SignupFlow() {
                 autoComplete="off"
                 value={form.taxId}
                 onChange={set("taxId")}
+                readOnly={isIndividual}
                 aria-describedby={isJoin ? "lookup-status" : undefined}
               />
             </div>
 
             <div className="field">
               <label htmlFor="country">Pays</label>
-              <select id="country" value={form.country} onChange={set("country")} disabled={isJoin}>
+              <select id="country" value={form.country} onChange={set("country")} disabled={isJoin || isIndividual}>
                 {COUNTRIES.map(([code, name]) => (
                   <option key={code} value={code}>{name}</option>
                 ))}
@@ -212,8 +220,8 @@ export default function SignupFlow() {
                 autoComplete="organization"
                 value={form.companyName}
                 onChange={set("companyName")}
-                readOnly={isJoin}
-                placeholder={isJoin ? "Retrouvé grâce au Code Societe (CHE)" : undefined}
+                readOnly={isJoin || isIndividual}
+                placeholder={isJoin ? "Retrouvé grâce au Code Societe (CHE)" : isIndividual ? "Société PRT_2027" : undefined}
               />
               {isJoin && (
                 <p id="lookup-status" className={`status-line ${lookup.state}`} role="status" aria-live="polite">

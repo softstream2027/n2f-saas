@@ -4,7 +4,7 @@ export type Plan = {
   price: string;
   period: string;
   audience: string;
-  product: "enterprise" | "employee";
+  product: "enterprise" | "employee" | "individual";
   billing: "monthly" | "annual";
 };
 
@@ -49,6 +49,24 @@ export const PLANS: Plan[] = [
     period: "/ an",
     audience: "Pour rejoindre une société existante",
     product: "employee",
+    billing: "annual",
+  },
+  {
+    id: "particulier-monthly",
+    label: "Particulier — Mensuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_Particulier__MONTHLY", "20")} ${CURRENCY}`,
+    period: "/ mois",
+    audience: "Pour utiliser votre propre espace professionnel",
+    product: "individual",
+    billing: "monthly",
+  },
+  {
+    id: "particulier-annual",
+    label: "Particulier — Annuel",
+    price: `${envPrice("NEXT_PUBLIC_PRICE_Particulier__ANNUAL", "220")} ${CURRENCY}`,
+    period: "/ an",
+    audience: "Pour utiliser votre propre espace professionnel",
+    product: "individual",
     billing: "annual",
   },
 ];

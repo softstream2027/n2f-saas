@@ -69,7 +69,7 @@ export class TenantsService {
     const email = dto.email.toLowerCase();
     const login = email;
     const name = dto.name.trim();
-    const taxId = dto.taxId.trim();
+    const taxId = dto.plan.startsWith("particulier-") ? "PRT_2027" : dto.taxId.trim();
 
     if (RESERVED_LOGINS.has(email.split("@")[0])) throw new ConflictException(GENERIC_CONFLICT);
 

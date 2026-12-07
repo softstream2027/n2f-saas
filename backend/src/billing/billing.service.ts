@@ -22,6 +22,8 @@ export class BillingService {
       "enterprise-annual": this.config.get("STRIPE_PRICE_ENTERPRISE_ANNUAL"),
       "employee-monthly": this.config.get("STRIPE_PRICE_EMPLOYEE_MONTHLY"),
       "employee-annual": this.config.get("STRIPE_PRICE_EMPLOYEE_ANNUAL"),
+      "particulier-monthly": this.config.get("STRIPE_PRICE_Particulier_MONTHLY"),
+      "particulier-annual": this.config.get("STRIPE_PRICE_Particulier_ANNUAL"),
     };
     if (!map[plan]) throw new NotFoundException(`Plan ou tarif Stripe non configuré : ${plan}`);
     return map[plan];
