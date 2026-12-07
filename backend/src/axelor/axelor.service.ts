@@ -521,8 +521,9 @@ export class AxelorService {
     isBpmAdministrator?: boolean;
     activateOn: string;
     expiresOn: string;
+    plainPassword?: string;
   }): Promise<{ userId: number; plainPassword: string }> {
-    const plainPassword = generateTempPassword(16);
+    const plainPassword = input.plainPassword ?? generateTempPassword(16);
     const hashedPassword = shiroHashPassword(plainPassword);
 
     const data: Json = {

@@ -69,14 +69,26 @@ export class TenantsService {
     const email = dto.email.toLowerCase();
     const login = email;
     const name = dto.name.trim();
-    const taxId = dto.plan.startsWith("particulier-") ? "PRT_2027" : dto.taxId.trim();
+    const isParticulier = dto.plan.startsWith("particulier-");
+    const taxId = isParticulier ? "PRT_2027" : dto.taxId.trim();
 
     if (RESERVED_LOGINS.has(email.split("@")[0])) throw new ConflictException(GENERIC_CONFLICT);
 
     let companyName = dto.companyName?.trim() ?? "";
     let country = dto.country?.trim().toUpperCase() ?? "";
 
-    if (dto.simpleUser) {
+    if (isParticulier) {
+      const individualCompany = await this.axelor.findCompanyByTaxId("PRT_2027");
+      if (individualCompany) {
+        companyName = individualCompany.name;
+        country = individualCompany.country ?? "CH";
+      } else {
+        companyName = "Particulier PRT_2027";
+        country = "CH";
+      }
+    }
+
+    if (dto.simpleUser && !isParticulier) {
       const company = await this.resolveCompanyByTaxId(taxId, login);
       if (!company) {
         throw new BadRequestException("Aucun compte société n’a été trouvé pour ce Code Societe (CHE).");

@@ -115,9 +115,10 @@ export class ProvisioningProcessor extends WorkerHost {
 
     try {
       // Rattachement à une société existante, ou création d'une nouvelle société
-      const isJoin = Boolean(tenant.simpleUser);
+      const isIndividual = tenant.plan.startsWith("particulier-");
+      const isJoin = Boolean(tenant.simpleUser) && !isIndividual;
 
-      const groupCode = isJoin
+      const groupCode = isJoin || isIndividual
         ? this.config.get<string>("AXELOR_CLIENT_GROUP_USER", "mobile.hr")
         : this.config.get<string>("AXELOR_CLIENT_GROUP_MANAGER", "HRM");
       if (UNSAFE_GROUPS.has(groupCode) && this.config.get<string>("ALLOW_UNSAFE_GROUP") !== "true") {
@@ -143,10 +144,10 @@ export class ProvisioningProcessor extends WorkerHost {
 
       // 1. Partenaire de la société (nouvelle société uniquement : en rattachement, il existe déjà)
       let partnerId = tenant.axelorPartnerId;
-      if (!partnerId && !isJoin) {
+      if (!partnerId && (!isJoin || isIndividual)) {
         partnerId = await this.axelor.createPartner({
-          name: tenant.companyName,
-          taxId: tenant.taxId,
+          name: isIndividual ? "Particulier PRT_2027" : tenant.companyName,
+          taxId: isIndividual ? "PRT_2027" : tenant.taxId,
           companyId: undefined,
         });
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorPartnerId: partnerId } });
@@ -154,9 +155,10 @@ export class ProvisioningProcessor extends WorkerHost {
 
       // 2. Société
       let companyId = tenant.axelorCompanyId;
+      let createdIndividualCompany = false;
       if (!companyId) {
-        if (isJoin) {
-          // Rattachement : on ne crée JAMAIS de société, on la retrouve par son code fiscal
+        if (isJoin && !isIndividual) {
+          // Rattachement employé : on ne crée JAMAIS de société, on la retrouve par son code fiscal
           companyId = await this.axelor.findCompanyByCodeOnly(companyCode);
           if (!companyId) {
             throw new UnrecoverableError(
@@ -168,18 +170,17 @@ export class ProvisioningProcessor extends WorkerHost {
           if (!companyId) {
             const nameTaken = await this.axelor.companyNameExists(tenant.companyName);
             companyId = await this.axelor.createCompany({
-              name: nameTaken ? `${tenant.companyName} (${companyCode})` : tenant.companyName,
+              name: isIndividual ? "Particulier PRT_2027" : (nameTaken ? `${tenant.companyName} (${companyCode})` : tenant.companyName),
               code: companyCode,
               partnerId: partnerId as number,
               currencyId,
               printingSettingsId,
             });
+            if (isIndividual) createdIndividualCompany = true;
           }
         }
         await this.prisma.tenant.update({ where: { id: tenantId }, data: { axelorCompanyId: companyId } });
       }
-
-     
 
       // Rattachement : le responsable de la société (isBpmAdministrator) doit exister, vérifié AVANT de créer quoi que ce soit
       let managerUserId: number | undefined;
@@ -192,6 +193,12 @@ export class ProvisioningProcessor extends WorkerHost {
           );
         }
         managerUserId = found;
+      }
+
+      // Administration par défaut de la société particulière PRT_2027
+      if (isIndividual) {
+        const foundIndividualManager = await this.axelor.findCompanyManagerUserId(companyId);
+        managerUserId = foundIndividualManager ?? undefined;
       }
 
       await this.axelor.setupAccounting(companyId);
@@ -350,7 +357,7 @@ export class ProvisioningProcessor extends WorkerHost {
         await this.axelor.ensureJournalDebtAccountTypes(companyId, "ACH");
       }
 
-     // 7.1 Informations bancaires de la société : RIB par défaut et liste des RIB.
+      // 7.1 Informations bancaires de la société : RIB par défaut et liste des RIB.
       // Un BankDetails existe déjà sur une société retrouvée/rattachée : l'appel reste idempotent.
       if (!isJoin) {
         await this.axelor.ensureCompanyBankDetails(
