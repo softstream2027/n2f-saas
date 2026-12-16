@@ -11,7 +11,7 @@ import { PrismaService } from "../core/prisma.service";
 import { currencyForCountry } from "../config";
 import { AxelorService } from "../axelor/axelor.service";
 import { BillingService } from "../billing/billing.service";
-import { RegisterDto } from "./tenants.dto";
+import { RegisterDto, RenewSubscriptionDto } from "./tenants.dto";
 
 /** Message volontairement identique pour tous les conflits : on ne révèle pas quels comptes existent. */
 const GENERIC_CONFLICT =
@@ -169,6 +169,23 @@ export class TenantsService {
     } catch (e) {
       await this.prisma.tenant.delete({ where: { id: tenant.id } }).catch(() => undefined);
       this.log.error(`Création de la session Stripe impossible : ${(e as Error).message}`);
+      throw new ServiceUnavailableException("Le paiement est momentanément indisponible, réessayez dans un instant.");
+    }
+  }
+
+  /** Renouvellement d'un compte existant : l'identité Axelor est conservée, seul le paiement est relancé. */
+  async renew(dto: RenewSubscriptionDto) {
+    const email = dto.email.trim().toLowerCase();
+    const tenant = await this.prisma.tenant.findUnique({ where: { login: email } });
+    if (!tenant || !tenant.axelorUserId || ["PENDING_PAYMENT", "PROVISIONING"].includes(tenant.status)) {
+      throw new NotFoundException("Aucun abonnement renouvelable n’a été trouvé pour cet e-mail.");
+    }
+
+    try {
+      const checkoutUrl = await this.billing.createCheckoutSession(tenant.id, dto.plan, true);
+      return { tenantId: tenant.id, checkoutUrl };
+    } catch (e) {
+      this.log.error(`Création du paiement de renouvellement impossible : ${(e as Error).message}`);
       throw new ServiceUnavailableException("Le paiement est momentanément indisponible, réessayez dans un instant.");
     }
   }

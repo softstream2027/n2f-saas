@@ -47,6 +47,16 @@ export class RegisterDto {
   plan: string;
 }
 
+export class RenewSubscriptionDto {
+  @Transform(trim)
+  @IsEmail({}, { message: "L'e-mail professionnel est invalide." })
+  @MaxLength(180, { message: "L'e-mail professionnel ne doit pas dépasser 180 caractères." })
+  email: string;
+
+  @IsIn(PLAN_KEYS as unknown as string[], { message: "Le plan sélectionné est invalide." })
+  plan: string;
+}
+
 export class ConfirmDto {
   @IsString({ message: "L'identifiant de souscription est invalide." })
   @Length(5, 100, { message: "L'identifiant de souscription doit contenir entre 5 et 100 caractères." })

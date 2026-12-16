@@ -147,6 +147,25 @@ export class WebhooksController {
         }
         const subscriptionId = str(session.subscription) ?? tenant.stripeSubscriptionId;
         const currentPeriodEnd = await this.periodEnd(subscriptionId);
+        if (session.metadata?.renewal === "true") {
+          const plan = session.metadata.plan;
+          if (!tenant.axelorUserId || !subscriptionId || !currentPeriodEnd || !plan) {
+            throw new Error(`Renouvellement incomplet pour la session Stripe ${session.id}`);
+          }
+          await this.prisma.tenant.update({
+            where: { id: tenant.id },
+            data: {
+              status: "ACTIVE",
+              plan,
+              stripeSubscriptionId: subscriptionId,
+              currentPeriodEnd,
+              lastError: null,
+            },
+          });
+          await this.provisioning.enqueueAccess(tenant.id, true);
+          this.log.log(`Renouvellement payé : dates d'accès Axelor à jour pour ${tenant.id}`);
+          break;
+        }
         const res = await this.prisma.tenant.updateMany({
           where: { id: tenant.id, status: { in: ["PENDING_PAYMENT", "PAID", "FAILED"] } },
           data: {
@@ -167,6 +186,12 @@ export class WebhooksController {
         const invoice = event.data.object as Stripe.Invoice;
         const customerId = str(invoice.customer);
         if (customerId) {
+          const tenant = await this.findTenant({ customerId });
+          const invoiceSubscriptionId = str(invoice.subscription);
+          if (tenant && invoiceSubscriptionId && tenant.stripeSubscriptionId !== invoiceSubscriptionId) {
+            this.log.log(`Échec de paiement ignoré pour l'ancien abonnement ${invoiceSubscriptionId} du tenant ${tenant.id}`);
+            break;
+          }
           await this.prisma.tenant.updateMany({
             where: { stripeCustomerId: customerId, status: "ACTIVE" },
             data: { status: "PAST_DUE" },
@@ -181,6 +206,11 @@ export class WebhooksController {
         const invoice = event.data.object as Stripe.Invoice;
         const tenant = await this.findTenant({ customerId: str(invoice.customer) });
         if (!tenant) break;
+        const invoiceSubscriptionId = str(invoice.subscription);
+        if (invoiceSubscriptionId && tenant.stripeSubscriptionId !== invoiceSubscriptionId) {
+          this.log.log(`Facture ignorée pour l'ancien abonnement ${invoiceSubscriptionId} du tenant ${tenant.id}`);
+          break;
+        }
 
         // Renouvellement payé : on enregistre la nouvelle fin de période.
         const currentPeriodEnd = await this.periodEnd(tenant.stripeSubscriptionId);
@@ -208,6 +238,11 @@ export class WebhooksController {
           customerId: str(sub.customer),
         });
         if (!tenant) break;
+
+        if (tenant.stripeSubscriptionId && tenant.stripeSubscriptionId !== sub.id) {
+          this.log.log(`Événement ignoré pour l'ancien abonnement ${sub.id} du tenant ${tenant.id}`);
+          break;
+        }
 
         const currentPeriodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000) : null;
         const periodChanged = currentPeriodEnd?.getTime() !== tenant.currentPeriodEnd?.getTime();
@@ -241,6 +276,10 @@ export class WebhooksController {
           subscriptionId: sub.id,
           customerId: str(sub.customer),
         });
+        if (tenant?.stripeSubscriptionId && tenant.stripeSubscriptionId !== sub.id) {
+          this.log.log(`Annulation ignorée pour l'ancien abonnement ${sub.id} du tenant ${tenant.id}`);
+          break;
+        }
         if (tenant && tenant.status !== "CANCELLED") {
           await this.prisma.tenant.update({ where: { id: tenant.id }, data: { status: "CANCELLED" } });
           await this.provisioning.enqueueAccess(tenant.id, false);

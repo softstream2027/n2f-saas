@@ -576,11 +576,12 @@ export class AxelorService {
     });
   }
 
-  async setUserAccess(userId: number, patch: { blocked?: boolean; expiresOn?: string }) {
+  async setUserAccess(userId: number, patch: { blocked?: boolean; activateOn?: string; expiresOn?: string }) {
     const [current] = await this.call("GET", `/ws/rest/${M.user}/${userId}`);
     if (!current) throw new Error(`Utilisateur N2F ${userId} introuvable`);
     const data: Json = { id: userId, version: current.version };
     if (patch.blocked !== undefined) data.blocked = patch.blocked;
+    if (patch.activateOn !== undefined) data.activateOn = patch.activateOn;
     if (patch.expiresOn !== undefined) data.expiresOn = patch.expiresOn;
     await this.call("POST", `/ws/rest/${M.user}/${userId}`, { data });
   }

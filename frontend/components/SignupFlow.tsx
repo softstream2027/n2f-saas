@@ -6,7 +6,7 @@ import { COUNTRIES, INCLUDED, PLAN_EVENT, PLANS } from "@/lib/plans";
 
 const API = resolveApiBase();
 
-type Mode = "new" | "join" | "individual";
+type Mode = "new" | "join" | "individual" | "renewal";
 
 type Lookup =
   | { state: "idle" }
@@ -28,11 +28,13 @@ export default function SignupFlow() {
   const selectedPlan = useMemo(() => PLANS.find((p) => p.id === form.plan) ?? PLANS[0], [form.plan]);
   const isJoin = mode === "join";
   const isIndividual = mode === "individual";
+  const isRenewal = mode === "renewal";
   const visiblePlans = useMemo(() => {
+    if (isRenewal) return PLANS;
     if (isJoin) return PLANS.filter((plan) => plan.product === "employee");
     if (isIndividual) return PLANS.filter((plan) => plan.product === "individual");
     return PLANS.filter((plan) => plan.product === "enterprise");
-  }, [isJoin, isIndividual]);
+  }, [isJoin, isIndividual, isRenewal]);
 
   const set =
     (k: keyof typeof INITIAL) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -58,11 +60,11 @@ export default function SignupFlow() {
     setLookup({ state: "idle" });
     setForm((prev) => {
       const billing = PLANS.find((plan) => plan.id === prev.plan)?.billing ?? "monthly";
-      const product = next === "new" ? "enterprise" : next === "join" ? "employee" : "individual";
+      const product = next === "new" || next === "renewal" ? "enterprise" : next === "join" ? "employee" : "individual";
       const matchingPlan = PLANS.find((plan) => plan.product === product && plan.billing === billing);
       return {
         ...prev,
-        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
+        plan: matchingPlan?.id ?? (next === "new" || next === "renewal" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
         taxId: next === "individual" ? "PRT_2027" : prev.taxId,
         companyName: next === "new" ? "" : next === "individual" ? "Particulier" : prev.companyName,
         country: next === "new" ? "CH" : prev.country,
@@ -119,10 +121,10 @@ export default function SignupFlow() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API}/api/signup`, {
+      const res = await fetch(`${API}/api/signup${isRenewal ? "/renew" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, simpleUser: isJoin || isIndividual }),
+        body: JSON.stringify(isRenewal ? { email: form.email, plan: form.plan } : { ...form, simpleUser: isJoin || isIndividual }),
       });
       const data = await readJsonResponse<{ tenantId?: string; checkoutUrl?: string; message?: string | string[] }>(res);
       if (!res.ok) {
@@ -151,18 +153,22 @@ export default function SignupFlow() {
         </ul>
 
         <h4>Après le paiement</h4>
-        <ol className="steps">
-          <li>Votre société et votre comptabilité sont créées.</li>
-          <li>Votre accès utilisateur est configuré.</li>
-          <li>Votre login et votre mot de passe temporaire arrivent par e-mail.</li>
-        </ol>
+        {isRenewal ? (
+          <p className="muted">Votre compte existant est conservé et ses dates d’accès sont prolongées après confirmation du paiement.</p>
+        ) : (
+          <ol className="steps">
+            <li>Votre société et votre comptabilité sont créées.</li>
+            <li>Votre accès utilisateur est configuré.</li>
+            <li>Votre login et votre mot de passe temporaire arrivent par e-mail.</li>
+          </ol>
+        )}
       </aside>
 
       <form className="form" onSubmit={submit} noValidate={false}>
         <fieldset className="segmented">
           <legend className="sr-only">Type d’inscription</legend>
-          <label className={!isJoin && !isIndividual ? "on" : ""}>
-            <input type="radio" name="mode" checked={!isJoin && !isIndividual} onChange={() => changeMode("new")} />
+          <label className={!isJoin && !isIndividual && !isRenewal ? "on" : ""}>
+            <input type="radio" name="mode" checked={!isJoin && !isIndividual && !isRenewal} onChange={() => changeMode("new")} />
             Nouvelle société
           </label>
           <label className={isJoin ? "on" : ""}>
@@ -173,9 +179,13 @@ export default function SignupFlow() {
             <input type="radio" name="mode" checked={isIndividual} onChange={() => changeMode("individual")} />
             Particulier
           </label>
+          <label className={isRenewal ? "on" : ""}>
+            <input type="radio" name="mode" checked={isRenewal} onChange={() => changeMode("renewal")} />
+            Renouveler
+          </label>
         </fieldset>
 
-        <fieldset className="group">
+        {!isRenewal && <fieldset className="group">
           <legend>1. Votre société</legend>
 
           {isJoin && (
@@ -233,7 +243,7 @@ export default function SignupFlow() {
               )}
             </div>
           </div>
-        </fieldset>
+        </fieldset>}
 
         <fieldset className="group">
           <legend>2. Votre accès</legend>
@@ -252,7 +262,7 @@ export default function SignupFlow() {
               <p className="field-help">Vos identifiants y seront envoyés.</p>
             </div>
 
-            <div className="field full">
+            {!isRenewal && <div className="field full">
               <label htmlFor="name">Nom / Prénom</label>
               <input
                 id="name"
@@ -264,9 +274,11 @@ export default function SignupFlow() {
                 onChange={set("name")}
               />
               <p className="field-help">Ce nom sera affiché dans Axelor.</p>
-            </div>
+            </div>}
           </div>
         </fieldset>
+
+        {isRenewal && <p className="hint">Saisissez l’e-mail associé à votre compte existant. Après confirmation du paiement, vos dates d’accès seront prolongées automatiquement.</p>}
 
         <fieldset className="group">
           <legend>3. Votre formule</legend>

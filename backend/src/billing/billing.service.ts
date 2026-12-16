@@ -29,7 +29,7 @@ export class BillingService {
     return map[plan];
   }
 
-  async createCheckoutSession(tenantId: string, plan: string) {
+  async createCheckoutSession(tenantId: string, plan: string, renewal = false) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
     });
@@ -55,9 +55,9 @@ export class BillingService {
       line_items: [{ price: this.getPriceId(plan), quantity: 1 }],
       success_url: `${this.config.get("FRONTEND_URL")}/success?tenantId=${tenant.id}`,
       cancel_url: `${this.config.get("FRONTEND_URL")}/`,
-      metadata: { tenantId: tenant.id, plan },
+      metadata: { tenantId: tenant.id, plan, renewal: renewal ? "true" : "false" },
       subscription_data: {
-        metadata: { tenantId: tenant.id, plan },
+        metadata: { tenantId: tenant.id, plan, renewal: renewal ? "true" : "false" },
       },
     });
 

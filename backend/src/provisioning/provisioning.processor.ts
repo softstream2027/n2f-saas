@@ -189,6 +189,9 @@ export class ProvisioningProcessor extends WorkerHost {
       }
 
       await this.axelor.setupAccounting(companyId);
+      if (!isJoin) {
+        await this.axelor.copyProductFamilyAccountManagement(companyId);
+      }
 
       // Rattachement : le responsable de la société (isBpmAdministrator) doit exister, vérifié AVANT de créer quoi que ce soit
       let managerUserId: number | undefined;
@@ -470,10 +473,11 @@ export class ProvisioningProcessor extends WorkerHost {
       return;
     }
     const shouldBeBlocked = tenant.status === "SUSPENDED" || tenant.status === "CANCELLED";
-    const patch: { blocked: boolean; expiresOn?: string } = { blocked: shouldBeBlocked };
+    const patch: { blocked: boolean; activateOn?: string; expiresOn?: string } = { blocked: shouldBeBlocked };
 
     if (tenant.status === "ACTIVE") {
-      const { expiresOn } = accessWindow(tenant.currentPeriodEnd, this.graceDays());
+      const { activateOn, expiresOn } = accessWindow(tenant.currentPeriodEnd, this.graceDays());
+      patch.activateOn = toAxelorDate(activateOn, this.validityType());
       patch.expiresOn = toAxelorDate(expiresOn, this.validityType());
     }
     await this.axelor.setUserAccess(tenant.axelorUserId, patch);

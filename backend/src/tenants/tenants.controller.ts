@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
 import { TenantsService } from "./tenants.service";
-import { RegisterDto } from "./tenants.dto";
+import { RegisterDto, RenewSubscriptionDto } from "./tenants.dto";
 
 @Controller("api/signup")
 export class TenantsController {
@@ -14,6 +14,11 @@ export class TenantsController {
   @Post()
   async register(@Body() dto: RegisterDto) {
     return this.tenants.register(dto);
+  }
+
+  @Post("renew")
+  async renew(@Body() dto: RenewSubscriptionDto) {
+    return this.tenants.renew(dto);
   }
 
   @Get(":id/status")
