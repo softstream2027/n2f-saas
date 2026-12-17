@@ -38,6 +38,12 @@ export default function SignupFlow() {
   const isJoin = mode === "join";
   const isIndividual = mode === "individual";
   const isRenewal = renewalSelected && (isJoin || isIndividual);
+  const looksLikeSiret = /^\d{14}$/.test(form.taxId.trim());
+  const identifierLabel = form.country === "FR" || (isJoin && looksLikeSiret)
+    ? "Code Société (Numéro SIRET)"
+    : form.country === "CH"
+      ? "Code Société (CHE)"
+      : "Code Société";
   const visiblePlans = useMemo(() => {
     if (isJoin) return PLANS.filter((plan) => plan.product === "employee");
     if (isIndividual) return PLANS.filter((plan) => plan.product === "individual");
@@ -220,16 +226,17 @@ export default function SignupFlow() {
 
           {isJoin && (
             <p className="hint">
-              Saisissez le Code Societe (CHE) : la société et le pays sont retrouvés automatiquement. Le responsable
+              Saisissez le {identifierLabel} : la société et le pays sont retrouvés automatiquement. Le responsable
               crée la société, les autres utilisateurs viennent s’y rattacher.
             </p>
           )}
 
           <div className="grid">
             <div className="field">
-              <label htmlFor="taxId">Code Societe (CHE)</label>
+              <label htmlFor="taxId">{identifierLabel}</label>
               <input
                 id="taxId"
+                aria-label={identifierLabel}
                 required
                 minLength={3}
                 maxLength={30}
@@ -261,13 +268,13 @@ export default function SignupFlow() {
                 value={form.companyName}
                 onChange={set("companyName")}
                 readOnly={isJoin || isIndividual}
-                placeholder={isJoin ? "Retrouvé grâce au Code Societe (CHE)" : isIndividual ? "Société PRT_2027" : undefined}
+                placeholder={isJoin ? `Retrouvé grâce au ${identifierLabel}` : isIndividual ? "Société PRT_2027" : undefined}
               />
               {isJoin && (
                 <p id="lookup-status" className={`status-line ${lookup.state}`} role="status" aria-live="polite">
                   {lookup.state === "loading" && "Recherche de la société…"}
                   {lookup.state === "found" && `Société trouvée : ${lookup.companyName}.`}
-                  {lookup.state === "notfound" && "Aucune société ne correspond à ce Code Societe (CHE). Vérifiez la saisie."}
+                  {lookup.state === "notfound" && `Aucune société ne correspond à cet identifiant (${identifierLabel}). Vérifiez la saisie.`}
                   {lookup.state === "error" && "La recherche est momentanément indisponible. Réessayez dans un instant."}
                 </p>
               )}
@@ -325,7 +332,7 @@ export default function SignupFlow() {
             {lookup.state === "found" && !lookup.accountFound && "Aucun compte existant ne correspond à cette société et à cet e-mail."}
             {lookup.state === "notfound" && "La société n’a pas été trouvée. Vérifiez son code et l’e-mail du compte."}
             {lookup.state === "error" && "La vérification est momentanément indisponible. Réessayez dans un instant."}
-            {lookup.state === "idle" && "Saisissez le code société et l’e-mail existant pour vérifier la validité du compte."}
+            {lookup.state === "idle" && `Saisissez l’identifiant de la société (${identifierLabel}) et l’e-mail existant pour vérifier la validité du compte.`}
           </div>
         )}
 
