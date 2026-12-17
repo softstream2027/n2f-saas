@@ -46,17 +46,40 @@ export class TenantsService {
     const company = await this.axelor.findCompanyByTaxId(normalized);
     if (!company) return null;
 
-    const result: { companyName: string; country: string; expiresOn?: string; hasActiveOffer?: boolean; canProceed?: boolean } = {
+    const result: {
+      companyName: string;
+      country: string;
+      activateOn?: string;
+      expiresOn?: string;
+      hasActiveOffer?: boolean;
+      canProceed?: boolean;
+      accountFound?: boolean;
+      renewalAvailable?: boolean;
+    } = {
       companyName: company.name,
       country: company.country ?? "CH",
     };
 
     if (login && login.trim()) {
       const user = await this.axelor.findUserWithExpiry(login.trim().toLowerCase());
-      if (user?.expiresOn) {
+      if (user && user.activeCompanyId === company.id) {
+        result.accountFound = true;
+        result.activateOn = user.activateOn ?? undefined;
+        result.expiresOn = user.expiresOn ?? undefined;
+        const tenant = await this.prisma.tenant.findUnique({
+          where: { login: login.trim().toLowerCase() },
+          select: { taxId: true, axelorUserId: true, status: true },
+        });
+        result.renewalAvailable = Boolean(
+          tenant &&
+          tenant.taxId === normalized &&
+          tenant.axelorUserId &&
+          !["PENDING_PAYMENT", "PROVISIONING"].includes(tenant.status),
+        );
+      }
+      if (user?.activeCompanyId === company.id && user.expiresOn) {
         const expiresAt = new Date(user.expiresOn);
         const hasActiveOffer = !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() >= Date.now();
-        result.expiresOn = user.expiresOn;
         result.hasActiveOffer = hasActiveOffer;
         result.canProceed = !hasActiveOffer;
       }
@@ -177,7 +200,12 @@ export class TenantsService {
   async renew(dto: RenewSubscriptionDto) {
     const email = dto.email.trim().toLowerCase();
     const tenant = await this.prisma.tenant.findUnique({ where: { login: email } });
-    if (!tenant || !tenant.axelorUserId || ["PENDING_PAYMENT", "PROVISIONING"].includes(tenant.status)) {
+    if (
+      !tenant ||
+      tenant.taxId !== dto.taxId.trim() ||
+      !tenant.axelorUserId ||
+      ["PENDING_PAYMENT", "PROVISIONING"].includes(tenant.status)
+    ) {
       throw new NotFoundException("Aucun abonnement renouvelable n’a été trouvé pour cet e-mail.");
     }
 

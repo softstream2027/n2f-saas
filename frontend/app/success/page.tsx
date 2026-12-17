@@ -105,7 +105,6 @@ function SuccessContent() {
         <p className="fineprint">Aucun e-mail ? Vérifiez vos courriers indésirables avant de contacter le support.</p>
         <div className="hero-actions">
           <a className="btn btn-primary" href={ERP_URL}>Accéder à mon ERP</a>
-          <a className="btn btn-ghost" href="/dashboard">Voir l’aperçu du tableau de bord</a>
         </div>
       </>
     );

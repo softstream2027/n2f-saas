@@ -129,11 +129,11 @@ export class AxelorService {
 
   async findUserWithExpiry(
     login: string,
-  ): Promise<{ id: number; activeCompanyId: number | null; expiresOn?: string | null } | null> {
+  ): Promise<{ id: number; activeCompanyId: number | null; activateOn?: string | null; expiresOn?: string | null } | null> {
     const rows = await this.call("POST", `/ws/rest/${M.user}/search`, {
       offset: 0,
       limit: 1,
-      fields: ["id", "activeCompany", "expiresOn"],
+      fields: ["id", "activeCompany", "activateOn", "expiresOn"],
       data: { operator: "and", criteria: [{ fieldName: "code", operator: "=", value: login }] },
     });
     const r = rows[0];
@@ -141,6 +141,7 @@ export class AxelorService {
     return {
       id: r.id,
       activeCompanyId: r.activeCompany?.id ?? r["activeCompany.id"] ?? null,
+      activateOn: r.activateOn ?? r["activateOn"] ?? null,
       expiresOn: r.expiresOn ?? r["expiresOn"] ?? null,
     };
   }

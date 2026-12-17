@@ -49,6 +49,11 @@ export class RegisterDto {
 
 export class RenewSubscriptionDto {
   @Transform(trim)
+  @IsString({ message: "Le Code Societe (CHE) doit être une chaîne de caractères." })
+  @Length(3, 30, { message: "Le Code Societe (CHE) doit contenir entre 3 et 30 caractères." })
+  taxId: string;
+
+  @Transform(trim)
   @IsEmail({}, { message: "L'e-mail professionnel est invalide." })
   @MaxLength(180, { message: "L'e-mail professionnel ne doit pas dépasser 180 caractères." })
   email: string;

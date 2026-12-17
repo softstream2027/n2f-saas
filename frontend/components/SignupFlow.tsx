@@ -6,12 +6,20 @@ import { COUNTRIES, INCLUDED, PLAN_EVENT, PLANS } from "@/lib/plans";
 
 const API = resolveApiBase();
 
-type Mode = "new" | "join" | "individual" | "renewal";
+type Mode = "new" | "join" | "individual";
 
 type Lookup =
   | { state: "idle" }
   | { state: "loading" }
-  | { state: "found"; companyName: string; expiresOn?: string; hasActiveOffer: boolean }
+  | {
+      state: "found";
+      companyName: string;
+      activateOn?: string;
+      expiresOn?: string;
+      hasActiveOffer: boolean;
+      accountFound: boolean;
+      renewalAvailable: boolean;
+    }
   | { state: "notfound" }
   | { state: "error" };
 
@@ -20,6 +28,7 @@ const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", name: ""
 export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
   const [mode, setMode] = useState<Mode>("new");
+  const [renewalSelected, setRenewalSelected] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -28,13 +37,12 @@ export default function SignupFlow() {
   const selectedPlan = useMemo(() => PLANS.find((p) => p.id === form.plan) ?? PLANS[0], [form.plan]);
   const isJoin = mode === "join";
   const isIndividual = mode === "individual";
-  const isRenewal = mode === "renewal";
+  const isRenewal = renewalSelected && (isJoin || isIndividual);
   const visiblePlans = useMemo(() => {
-    if (isRenewal) return PLANS;
     if (isJoin) return PLANS.filter((plan) => plan.product === "employee");
     if (isIndividual) return PLANS.filter((plan) => plan.product === "individual");
     return PLANS.filter((plan) => plan.product === "enterprise");
-  }, [isJoin, isIndividual, isRenewal]);
+  }, [isJoin, isIndividual]);
 
   const set =
     (k: keyof typeof INITIAL) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -47,6 +55,7 @@ export default function SignupFlow() {
       const plan = PLANS.find((p) => p.id === id);
       if (plan) {
         setMode(plan.product === "employee" ? "join" : plan.product === "individual" ? "individual" : "new");
+        setRenewalSelected(false);
         setForm((prev) => ({ ...prev, plan: id }));
       }
     };
@@ -56,15 +65,16 @@ export default function SignupFlow() {
 
   function changeMode(next: Mode) {
     setMode(next);
+    setRenewalSelected(false);
     setError("");
     setLookup({ state: "idle" });
     setForm((prev) => {
       const billing = PLANS.find((plan) => plan.id === prev.plan)?.billing ?? "monthly";
-      const product = next === "new" || next === "renewal" ? "enterprise" : next === "join" ? "employee" : "individual";
+      const product = next === "new" ? "enterprise" : next === "join" ? "employee" : "individual";
       const matchingPlan = PLANS.find((plan) => plan.product === product && plan.billing === billing);
       return {
         ...prev,
-        plan: matchingPlan?.id ?? (next === "new" || next === "renewal" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
+        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
         taxId: next === "individual" ? "PRT_2027" : prev.taxId,
         companyName: next === "new" ? "" : next === "individual" ? "Particulier" : prev.companyName,
         country: next === "new" ? "CH" : prev.country,
@@ -72,9 +82,9 @@ export default function SignupFlow() {
     });
   }
 
-  // Rattachement : retrouve la société à partir du Code Societe (CHE).
+  // Recherche la société et, si nécessaire, les dates de validité du compte existant.
   useEffect(() => {
-    if (!isJoin || form.taxId.trim().length < 3) {
+    if ((!isJoin && !(isIndividual && renewalSelected)) || form.taxId.trim().length < 3 || (renewalSelected && !form.email.trim())) {
       setLookup({ state: "idle" });
       return;
     }
@@ -88,15 +98,26 @@ export default function SignupFlow() {
         if (!res.ok) return setLookup({ state: "error" });
         const text = await res.text();
         const data = text
-          ? (JSON.parse(text) as { companyName?: string; country?: string; expiresOn?: string; hasActiveOffer?: boolean })
+          ? (JSON.parse(text) as {
+              companyName?: string;
+              country?: string;
+              activateOn?: string;
+              expiresOn?: string;
+              hasActiveOffer?: boolean;
+              accountFound?: boolean;
+              renewalAvailable?: boolean;
+            })
           : null;
         if (!data?.companyName) return setLookup({ state: "notfound" });
         setForm((prev) => ({ ...prev, companyName: data.companyName ?? "", country: data.country ?? prev.country }));
         setLookup({
           state: "found",
           companyName: data.companyName,
+          activateOn: data.activateOn,
           expiresOn: data.expiresOn,
           hasActiveOffer: Boolean(data.hasActiveOffer),
+          accountFound: Boolean(data.accountFound),
+          renewalAvailable: Boolean(data.renewalAvailable),
         });
       } catch (err: any) {
         if (err?.name !== "AbortError") setLookup({ state: "error" });
@@ -106,10 +127,11 @@ export default function SignupFlow() {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [isJoin, form.taxId, form.email]);
+  }, [isJoin, isIndividual, renewalSelected, form.taxId, form.email]);
 
-  const blockedByOffer = lookup.state === "found" && lookup.hasActiveOffer;
-  const canSubmit = !loading && !blockedByOffer && (!isJoin || lookup.state === "found") && acceptedTerms;
+  const blockedByOffer = !isRenewal && lookup.state === "found" && lookup.hasActiveOffer;
+  const renewalLookupReady = !isRenewal || (lookup.state === "found" && lookup.accountFound && lookup.renewalAvailable);
+  const canSubmit = !loading && !blockedByOffer && (!isJoin || lookup.state === "found") && renewalLookupReady && acceptedTerms;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -124,7 +146,7 @@ export default function SignupFlow() {
       const res = await fetch(`${API}/api/signup${isRenewal ? "/renew" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isRenewal ? { email: form.email, plan: form.plan } : { ...form, simpleUser: isJoin || isIndividual }),
+        body: JSON.stringify(isRenewal ? { email: form.email, taxId: form.taxId, plan: form.plan } : { ...form, simpleUser: isJoin || isIndividual }),
       });
       const data = await readJsonResponse<{ tenantId?: string; checkoutUrl?: string; message?: string | string[] }>(res);
       if (!res.ok) {
@@ -167,8 +189,8 @@ export default function SignupFlow() {
       <form className="form" onSubmit={submit} noValidate={false}>
         <fieldset className="segmented">
           <legend className="sr-only">Type d’inscription</legend>
-          <label className={!isJoin && !isIndividual && !isRenewal ? "on" : ""}>
-            <input type="radio" name="mode" checked={!isJoin && !isIndividual && !isRenewal} onChange={() => changeMode("new")} />
+          <label className={!isJoin && !isIndividual ? "on" : ""}>
+            <input type="radio" name="mode" checked={!isJoin && !isIndividual} onChange={() => changeMode("new")} />
             Nouvelle société
           </label>
           <label className={isJoin ? "on" : ""}>
@@ -179,13 +201,21 @@ export default function SignupFlow() {
             <input type="radio" name="mode" checked={isIndividual} onChange={() => changeMode("individual")} />
             Particulier
           </label>
-          <label className={isRenewal ? "on" : ""}>
-            <input type="radio" name="mode" checked={isRenewal} onChange={() => changeMode("renewal")} />
-            Renouveler
-          </label>
         </fieldset>
 
-        {!isRenewal && <fieldset className="group">
+        {(isJoin || isIndividual) && <label className="checkbox-row renewal-toggle">
+          <input
+            type="checkbox"
+            checked={renewalSelected}
+            onChange={(e) => {
+              setRenewalSelected(e.target.checked);
+              setError("");
+            }}
+          />
+          <span>Renouveler l’accès existant de cette société / de ce compte particulier</span>
+        </label>}
+
+        <fieldset className="group">
           <legend>1. Votre société</legend>
 
           {isJoin && (
@@ -243,7 +273,7 @@ export default function SignupFlow() {
               )}
             </div>
           </div>
-        </fieldset>}
+        </fieldset>
 
         <fieldset className="group">
           <legend>2. Votre accès</legend>
@@ -278,7 +308,26 @@ export default function SignupFlow() {
           </div>
         </fieldset>
 
-        {isRenewal && <p className="hint">Saisissez l’e-mail associé à votre compte existant. Après confirmation du paiement, vos dates d’accès seront prolongées automatiquement.</p>}
+        {isRenewal && (
+          <div className="hint" role="status" aria-live="polite">
+            {lookup.state === "loading" && "Vérification du compte et de ses dates de validité…"}
+            {lookup.state === "found" && lookup.accountFound && (
+              <>
+                <strong>Compte trouvé : {lookup.companyName}.</strong>
+                <p>
+                  Validité : {lookup.activateOn ? new Date(lookup.activateOn).toLocaleDateString("fr-FR") : "date de début non renseignée"}
+                  {" — "}
+                  {lookup.expiresOn ? new Date(lookup.expiresOn).toLocaleDateString("fr-FR") : "date de fin non renseignée"}.
+                </p>
+                {!lookup.renewalAvailable && <p>Ce compte ne peut pas être renouvelé depuis ce formulaire. Vérifiez la société et l’e-mail ou contactez le support.</p>}
+              </>
+            )}
+            {lookup.state === "found" && !lookup.accountFound && "Aucun compte existant ne correspond à cette société et à cet e-mail."}
+            {lookup.state === "notfound" && "La société n’a pas été trouvée. Vérifiez son code et l’e-mail du compte."}
+            {lookup.state === "error" && "La vérification est momentanément indisponible. Réessayez dans un instant."}
+            {lookup.state === "idle" && "Saisissez le code société et l’e-mail existant pour vérifier la validité du compte."}
+          </div>
+        )}
 
         <fieldset className="group">
           <legend>3. Votre formule</legend>
