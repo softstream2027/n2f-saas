@@ -262,6 +262,12 @@ small { font-size: 0.85em; font-weight: 400; color: var(--ink-soft); }
 .ref { margin: 4px 0 20px; padding: 12px 14px; background: var(--paper); border-radius: var(--r-sm); font-size: 0.92rem; word-break: break-all; }
 
 .download-card { max-width: 720px; padding: 28px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-md); }
+.app-links { display: flex; flex-wrap: wrap; gap: 12px; }
+.app-link { min-height: 54px; }
+.app-icon { width: 23px; height: 23px; flex: 0 0 auto; }
+.apple-icon { width: 21px; height: 21px; }
+.app-download-note { margin-top: 12px; color: var(--ink-soft); font-size: 0.88rem; }
+.download-card .check-list { margin-top: 20px; }
 
 /* Adaptatif */
 @media (max-width: 980px) {
@@ -279,6 +285,8 @@ small { font-size: 0.85em; font-weight: 400; color: var(--ink-soft); }
   .form { padding: 20px 16px; }
   .grid, .plan-options { grid-template-columns: 1fr; }
   .segmented { grid-template-columns: 1fr; }
+  .app-links { flex-direction: column; }
+  .app-link { width: 100%; }
   .creds div { grid-template-columns: 1fr; gap: 2px; }
 }
 
