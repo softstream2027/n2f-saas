@@ -52,7 +52,7 @@ export class MailService {
       await this.transporter.sendMail({
         from: cfg.smtp.from,
         to,
-        subject: "Votre espace SoftStream est prêt",
+        subject: "Votre espace ALPHORA BUSINESS est prêt",
         text: [
           "Bonjour,",
           "",

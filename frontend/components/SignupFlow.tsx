@@ -42,7 +42,7 @@ export default function SignupFlow() {
   const identifierLabel = form.country === "FR" || (isJoin && looksLikeSiret)
     ? "Code Société (Numéro SIRET)"
     : form.country === "CH"
-      ? "Code Société (CHE)"
+      ? "Code Société (IDE)"
       : "Code Société";
   const visiblePlans = useMemo(() => {
     if (isJoin) return PLANS.filter((plan) => plan.product === "employee");

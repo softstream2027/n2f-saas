@@ -6,7 +6,7 @@ export default function HomePage() {
     <>
       <header className="site-header">
         <div className="wrap bar">
-          <a href="#top" aria-label="SoftStream, accueil"><Brand /></a>
+          <a href="#top" aria-label="ALPHORA BUSINESS, accueil"><Brand /></a>
           <nav className="nav" aria-label="Navigation principale">
             <a href="#inscription">Créer votre espace</a>
             <a href="#application-mobile">Application mobile</a>
@@ -52,7 +52,7 @@ export default function HomePage() {
             <p className="app-download-note">Sur iPhone, le bouton ouvre la recherche de l’application N2F dans l’App Store.</p>
             <ol className="check-list">
               <li>Installez l’application correspondant à votre smartphone.</li>
-              <li>Ouvrez-la et connectez-vous avec votre compte SoftStream.</li>
+              <li>Ouvrez-la et connectez-vous avec votre compte ALPHORA BUSINESS.</li>
             </ol>
           </div>
         </section>
@@ -61,7 +61,7 @@ export default function HomePage() {
       <footer className="site-footer">
         <div className="wrap foot">
           <Brand light />
-          <p>© {new Date().getFullYear()} SoftStream. Gestion des notes de frais.</p>
+          <p>© {new Date().getFullYear()} ALPHORA BUSINESS. Gestion des notes de frais.</p>
         </div>
       </footer>
     </>

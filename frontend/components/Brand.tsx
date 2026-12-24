@@ -7,7 +7,7 @@ export default function Brand({ light = false }: { light?: boolean }) {
         <rect x="6" y="12.5" width="11" height="3" rx="1.5" fill="#fff" />
         <rect x="6" y="18" width="14" height="3" rx="1.5" fill="#F2C14E" />
       </svg>
-      <span className="brand-name">SoftStream</span>
+      <span className="brand-name">ALPHORA BUSINESS</span>
     </span>
   );
 }

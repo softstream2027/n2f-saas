@@ -84,4 +84,4 @@ export const COUNTRIES: [string, string][] = [
 ];
 
 /** Événement navigateur : un bouton de la grille tarifaire présélectionne la formule dans le formulaire. */
-export const PLAN_EVENT = "softstream:select-plan";
+export const PLAN_EVENT = "ALPHORA BUSINESS:select-plan";

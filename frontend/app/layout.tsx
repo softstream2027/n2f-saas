@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SoftStream — Gestion des notes de frais",
+  title: "ALPHORA BUSINESS — Gestion des notes de frais",
   description:
     "Saisie, validation et suivi des notes de frais avec un parcours simple pour les collaborateurs, managers et remboursements.",
 };

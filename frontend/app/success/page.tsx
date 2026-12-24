@@ -157,7 +157,7 @@ function SuccessContent() {
   return (
     <main className="focus-page">
       <div className="focus-card">
-        <a href="/" aria-label="SoftStream, accueil"><Brand /></a>
+        <a href="/" aria-label="ALPHORA BUSINESS, accueil"><Brand /></a>
         <div className="focus-body">{body}</div>
       </div>
     </main>
