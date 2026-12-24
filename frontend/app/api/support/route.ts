@@ -37,8 +37,8 @@ export async function POST(request: Request) {
     return reply(400, "Vérifiez les champs du formulaire.");
   }
 
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SUPPORT_EMAIL } = process.env;
-  if (!SMTP_HOST || !SUPPORT_EMAIL || !(SMTP_FROM || SMTP_USER)) {
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM, SUPPORT_EMAIL } = process.env;
+  if (!SMTP_HOST || !SUPPORT_EMAIL || !(MAIL_FROM || SMTP_USER)) {
     console.error("Support : configuration SMTP incomplète");
     return reply(503, "Le support par e-mail est momentanément indisponible.");
   }
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       auth: SMTP_USER ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
     });
     await transport.sendMail({
-      from: SMTP_FROM || SMTP_USER,
+      from: MAIL_FROM || SMTP_USER,
       to: SUPPORT_EMAIL,
       replyTo: { name, address: email },
       subject: `[Support] ${subject}`,
