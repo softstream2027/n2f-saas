@@ -48,6 +48,12 @@ services:
         NEXT_PUBLIC_PRICE_EMPLOYEE_ANNUAL: ${NEXT_PUBLIC_PRICE_EMPLOYEE_ANNUAL}
         NEXT_PUBLIC_PRICE_Particulier__MONTHLY: ${NEXT_PUBLIC_PRICE_Particulier__MONTHLY}
         NEXT_PUBLIC_PRICE_Particulier__ANNUAL: ${NEXT_PUBLIC_PRICE_Particulier__ANNUAL}
+        SMTP_HOST: ${SMTP_HOST}
+        SMTP_PORT: ${SMTP_PORT:-587}
+        SMTP_USER: ${SMTP_USER}
+        SMTP_PASS: ${SMTP_PASS}
+        SMTP_FROM: ${SMTP_FROM}
+        SUPPORT_EMAIL: ${SUPPORT_EMAIL}
     restart: unless-stopped
     depends_on: [backend]
     ports: ["3000:3000"]

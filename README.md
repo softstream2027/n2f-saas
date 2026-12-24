@@ -226,3 +226,7 @@ Allez dans Settings > Secrets and variables > Actions et ajoutez :
     NEXT_PUBLIC_STRIPE_PUBLIC_KEY
 
     NEXT_PUBLIC_AXELOR_URL
+
+
+npm install nodemailer
+npm install -D @types/nodemailer
