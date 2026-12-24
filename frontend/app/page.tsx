@@ -1,5 +1,6 @@
 import Brand from "@/components/Brand";
 import SignupFlow from "@/components/SignupFlow";
+import SupportContact from "@/components/SupportContact";
 
 export default function HomePage() {
   return (
@@ -10,6 +11,7 @@ export default function HomePage() {
           <nav className="nav" aria-label="Navigation principale">
             <a href="#inscription">Créer votre espace</a>
             <a href="#application-mobile">Application mobile</a>
+            <a href="#support">Support</a>
           </nav>
           <a className="btn btn-primary btn-sm" href="#inscription">Créer mon espace</a>
         </div>
@@ -55,6 +57,14 @@ export default function HomePage() {
               <li>Ouvrez-la et connectez-vous avec votre compte ALPHORA BUSINESS.</li>
             </ol>
           </div>
+        </section>
+
+        <section id="support" className="section wrap">
+          <div className="section-head">
+            <h2>Nous contacter par mail</h2>
+            <p>Une question sur votre compte, votre abonnement ou l’application ? Écrivez à notre support.</p>
+          </div>
+          <SupportContact />
         </section>
       </main>
 

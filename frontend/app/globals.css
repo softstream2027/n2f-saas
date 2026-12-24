@@ -294,3 +294,13 @@ small { font-size: 0.85em; font-weight: 400; color: var(--ink-soft); }
   html { scroll-behavior: auto; }
   .tick, .flow-step.active .flow-dot { animation: none; }
 }
+
+/* Support */
+.support-form { max-width: 720px; }
+.field textarea {
+  width: 100%; padding: 12px 14px; resize: vertical; font: inherit; color: inherit;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm);
+}
+.field textarea:hover { border-color: var(--ink-soft); }
+.field textarea:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(20, 90, 87, 0.2); }
+.field textarea:user-invalid { border-color: var(--err); }
