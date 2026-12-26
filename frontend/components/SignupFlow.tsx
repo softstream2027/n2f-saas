@@ -26,6 +26,16 @@ type Lookup =
 
 const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", name: "", plan: "enterprise-monthly" };
 
+/** Champs vides pour un type d'inscription. Le particulier a une société fixe, non affichée. */
+function emptyForm(mode: Mode, plan: string): typeof INITIAL {
+  return {
+    ...INITIAL,
+    plan,
+    taxId: mode === "individual" ? "PRT_2027" : "",
+    companyName: mode === "individual" ? "Particulier" : "",
+  };
+}
+
 export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
   const [mode, setMode] = useState<Mode>("new");
@@ -64,33 +74,33 @@ export default function SignupFlow() {
       const id = (e as CustomEvent<string>).detail;
       const plan = PLANS.find((p) => p.id === id);
       if (plan) {
-        setMode(plan.product === "employee" ? "join" : plan.product === "individual" ? "individual" : "new");
-        setRenewalSelected(false);
-        setTrialSelected(false);
-        setForm((prev) => ({ ...prev, plan: id }));
+        const next: Mode = plan.product === "employee" ? "join" : plan.product === "individual" ? "individual" : "new";
+        setMode(next);
+        resetFields();
+        setForm(emptyForm(next, id));
       }
     };
     window.addEventListener(PLAN_EVENT, onSelect);
     return () => window.removeEventListener(PLAN_EVENT, onSelect);
   }, []);
 
-  function changeMode(next: Mode) {
-    setMode(next);
+  function resetFields() {
     setRenewalSelected(false);
     setTrialSelected(false);
+    setAcceptedTerms(false);
     setError("");
     setLookup({ state: "idle" });
+  }
+
+  function changeMode(next: Mode) {
+    setMode(next);
+    resetFields();
     setForm((prev) => {
       const billing = PLANS.find((plan) => plan.id === prev.plan)?.billing ?? "monthly";
       const product = next === "new" ? "enterprise" : next === "join" ? "employee" : "individual";
       const matchingPlan = PLANS.find((plan) => plan.product === product && plan.billing === billing);
-      return {
-        ...prev,
-        plan: matchingPlan?.id ?? (next === "new" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly"),
-        taxId: next === "individual" ? "PRT_2027" : prev.taxId,
-        companyName: next === "new" ? "" : next === "individual" ? "Particulier" : prev.companyName,
-        country: next === "new" ? "CH" : prev.country,
-      };
+      const fallback = next === "new" ? "enterprise-monthly" : next === "join" ? "employee-monthly" : "particulier-monthly";
+      return emptyForm(next, matchingPlan?.id ?? fallback);
     });
   }
 
@@ -210,7 +220,7 @@ export default function SignupFlow() {
           <p className="muted">Votre compte existant est conservé et ses dates d’accès sont prolongées après confirmation du paiement.</p>
         ) : (
           <ol className="steps">
-            <li>Votre société et votre comptabilité sont créées.</li>
+            {!isIndividual && <li>Votre société et votre comptabilité sont créées.</li>}
             <li>Votre accès utilisateur est configuré.</li>
             <li>Votre login et votre mot de passe temporaire arrivent par e-mail.</li>
           </ol>
@@ -243,10 +253,10 @@ export default function SignupFlow() {
               setError("");
             }}
           />
-          <span>Renouveler l’accès existant de cette société / de ce compte particulier</span>
+          <span>{isIndividual ? "Renouveler mon compte existant" : "Renouveler l’accès existant à cette société"}</span>
         </label>}
 
-        <fieldset className="group">
+        {!isIndividual && <fieldset className="group">
           <legend>1. Votre société</legend>
 
           {isJoin && (
@@ -305,13 +315,13 @@ export default function SignupFlow() {
               )}
             </div>
           </div>
-        </fieldset>
+        </fieldset>}
 
         <fieldset className="group">
-          <legend>2. Votre accès</legend>
+          <legend>{isIndividual ? "1" : "2"}. Votre accès</legend>
           <div className="grid">
             <div className="field full">
-              <label htmlFor="email">E-mail professionnel</label>
+              <label htmlFor="email">{isIndividual ? "E-mail" : "E-mail professionnel"}</label>
               <input
                 id="email"
                 required
@@ -355,14 +365,16 @@ export default function SignupFlow() {
               </>
             )}
             {lookup.state === "found" && !lookup.accountFound && "Aucun compte existant ne correspond à cette société et à cet e-mail."}
-            {lookup.state === "notfound" && "La société n’a pas été trouvée. Vérifiez son code et l’e-mail du compte."}
+            {lookup.state === "notfound" && (isIndividual ? "Aucun compte trouvé. Vérifiez l’e-mail." : "La société n’a pas été trouvée. Vérifiez son code et l’e-mail du compte.")}
             {lookup.state === "error" && "La vérification est momentanément indisponible. Réessayez dans un instant."}
-            {lookup.state === "idle" && `Saisissez l’identifiant de la société (${identifierLabel}) et l’e-mail existant pour vérifier la validité du compte.`}
+            {lookup.state === "idle" && (isIndividual
+              ? "Saisissez l’e-mail de votre compte pour vérifier sa validité."
+              : `Saisissez l’identifiant de la société (${identifierLabel}) et l’e-mail existant pour vérifier la validité du compte.`)}
           </div>
         )}
 
         <fieldset className="group">
-          <legend>3. Votre formule</legend>
+          <legend>{isIndividual ? "2" : "3"}. Votre formule</legend>
           <div className="plan-options">
             {isIndividual && !renewalSelected && (
               <label className={`plan-option${isTrial ? " on" : ""}`}>
