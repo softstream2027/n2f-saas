@@ -67,3 +67,21 @@ export class ConfirmDto {
   @Length(5, 100, { message: "L'identifiant de souscription doit contenir entre 5 et 100 caractères." })
   subscriptionId: string;
 }
+
+export class RegisterTrialDto {
+  @Transform(trim)
+  @IsEmail({}, { message: "L'e-mail est invalide." })
+  @MaxLength(180, { message: "L'e-mail ne doit pas dépasser 180 caractères." })
+  email: string;
+
+  @Transform(trim)
+  @IsString({ message: "Le nom / prénom doit être une chaîne de caractères." })
+  @Length(2, 100, { message: "Le nom / prénom doit contenir entre 2 et 100 caractères." })
+  name: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString({ message: "Le pays doit être une chaîne de caractères." })
+  @Length(2, 2, { message: "Le pays doit contenir exactement 2 caractères." })
+  country?: string;
+}

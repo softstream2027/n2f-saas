@@ -212,7 +212,6 @@ export class ProvisioningProcessor extends WorkerHost {
         if (!foundIndividualManager) {
           const fixedLogin = "admin_PRT_2027";
           const fixedEmail = "PRT_2027@gmail.com";
-          const fixedPassword = "Prt!!!2027";
           const existingAdmin = await this.axelor.findUser(fixedLogin);
 
           if (existingAdmin) {
@@ -252,7 +251,8 @@ export class ProvisioningProcessor extends WorkerHost {
             });
             const fixedManagerGroupCode = this.config.get<string>("AXELOR_CLIENT_GROUP_MANAGER", "HRM");
             const fixedManagerGroupId = await this.axelor.groupId(fixedManagerGroupCode);
-            const { activateOn, expiresOn } = accessWindow(tenant.currentPeriodEnd, this.graceDays());
+            // Compte technique : sa validité ne dépend pas de l'abonnement (ou de l'essai) du premier particulier.
+            const { activateOn, expiresOn } = accessWindow(new Date(Date.now() + 365 * 24 * 3600 * 1000), 0);
 
             const adminResult = await this.axelor.createUser({
               login: fixedLogin,
@@ -264,8 +264,7 @@ export class ProvisioningProcessor extends WorkerHost {
               employeeId: fixedEmployeeId,
               isBpmAdministrator: true,
               activateOn: toAxelorDate(activateOn, this.validityType()),
-              expiresOn: toAxelorDate(expiresOn, this.validityType()),
-              plainPassword: fixedPassword,
+              expiresOn: toAxelorDate(expiresOn, this.validityType())
             });
             foundIndividualManager = adminResult.userId;
             await this.axelor.setUserEmployee(adminResult.userId, fixedEmployeeId);
@@ -359,7 +358,9 @@ export class ProvisioningProcessor extends WorkerHost {
             throw new UnrecoverableError(`Le login "${tenant.login}" est déjà utilisé dans Axelor.`);
           }
         } else {
-          const { activateOn, expiresOn } = accessWindow(tenant.currentPeriodEnd, this.graceDays());
+          // Pas de jours de grâce pour un essai.
+          const grace = tenant.plan === "particulier-trial" ? 0 : this.graceDays();
+          const { activateOn, expiresOn } = accessWindow(tenant.currentPeriodEnd, grace);
 
           const userResult = await this.axelor.createUser({
             login: tenant.login,

@@ -11,7 +11,12 @@ import { PrismaService } from "../core/prisma.service";
 import { currencyForCountry } from "../config";
 import { AxelorService } from "../axelor/axelor.service";
 import { BillingService } from "../billing/billing.service";
-import { RegisterDto, RenewSubscriptionDto } from "./tenants.dto";
+import { RegisterDto, RegisterTrialDto, RenewSubscriptionDto } from "./tenants.dto";
+import { ProvisioningService } from "../provisioning/provisioning.service";
+
+const TRIAL_DAYS = 7;
+/** Le préfixe "particulier-" fait suivre au worker le parcours particulier. Absent de PLAN_KEYS : jamais payable. */
+const TRIAL_PLAN = "particulier-trial";
 
 /** Message volontairement identique pour tous les conflits : on ne révèle pas quels comptes existent. */
 const GENERIC_CONFLICT =
@@ -37,6 +42,7 @@ export class TenantsService {
     private readonly axelor: AxelorService,
     private readonly billing: BillingService,
     private readonly config: ConfigService,
+    private readonly provisioning: ProvisioningService,
   ) {}
 
   /** Étape 1 : enregistre la demande locale et renvoie l'URL Stripe. */
@@ -194,6 +200,73 @@ export class TenantsService {
       this.log.error(`Création de la session Stripe impossible : ${(e as Error).message}`);
       throw new ServiceUnavailableException("Le paiement est momentanément indisponible, réessayez dans un instant.");
     }
+  }
+
+  /** Essai gratuit d'un particulier : pas de Stripe, le compte est provisionné directement. */
+  async registerTrial(dto: RegisterTrialDto) {
+    const email = dto.email.toLowerCase();
+    if (RESERVED_LOGINS.has(email.split("@")[0])) throw new ConflictException(GENERIC_CONFLICT);
+
+    const used = await this.prisma.trialUsage.findUnique({ where: { email } });
+    const clash = await this.prisma.tenant.findFirst({
+      where: { OR: [{ login: email }, { email }] },
+      select: { id: true },
+    });
+    if (used || clash) throw new ConflictException(GENERIC_CONFLICT);
+
+    let companyName = "Particulier PRT_2027";
+    let country = dto.country?.toUpperCase() || "CH";
+    try {
+      if ((await this.axelor.userExists(email)) || (await this.axelor.userEmailExists(email))) {
+        throw new ConflictException(GENERIC_CONFLICT);
+      }
+      const company = await this.axelor.findCompanyByTaxId("PRT_2027");
+      if (company) {
+        companyName = company.name;
+        country = company.country ?? "CH";
+      }
+    } catch (e) {
+      if (e instanceof ConflictException) throw e;
+      this.log.error(`Vérification Axelor impossible : ${(e as Error).message}`);
+      throw new ServiceUnavailableException("Service momentanément indisponible, réessayez dans un instant.");
+    }
+
+    // Les deux écritures ensemble : la clé unique sur l'e-mail bloque aussi deux demandes simultanées.
+    let tenantId: string;
+    try {
+      const [, tenant] = await this.prisma.$transaction([
+        this.prisma.trialUsage.create({ data: { email } }),
+        this.prisma.tenant.create({
+          data: {
+            companyName,
+            taxId: "PRT_2027",
+            country,
+            currency: this.config.get<string>("AXELOR_DEFAULT_CURRENCY") || currencyForCountry(country),
+            plan: TRIAL_PLAN,
+            email,
+            login: email,
+            name: dto.name,
+            simpleUser: true,
+            status: "PAID", // accepté par le worker ; aucun paiement n'est attendu
+            currentPeriodEnd: new Date(Date.now() + TRIAL_DAYS * 24 * 3600 * 1000),
+          },
+        }),
+      ]);
+      tenantId = tenant.id;
+    } catch (e) {
+      this.log.warn(`Essai non créé : ${(e as Error).message}`);
+      throw new ConflictException(GENERIC_CONFLICT);
+    }
+
+    try {
+      await this.provisioning.enqueueProvision(tenantId);
+    } catch (e) {
+      this.log.error(`Mise en file de l'essai impossible : ${(e as Error).message}`);
+      await this.prisma.tenant.delete({ where: { id: tenantId } }).catch(() => undefined);
+      await this.prisma.trialUsage.delete({ where: { email } }).catch(() => undefined);
+      throw new ServiceUnavailableException("Service momentanément indisponible, réessayez dans un instant.");
+    }
+    return { tenantId };
   }
 
   /** Renouvellement d'un compte existant : l'identité Axelor est conservée, seul le paiement est relancé. */

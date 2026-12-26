@@ -5,6 +5,7 @@ import { readJsonResponse, resolveApiBase } from "@/lib/api";
 import { COUNTRIES, INCLUDED, PLAN_EVENT, PLANS } from "@/lib/plans";
 
 const API = resolveApiBase();
+const TRIAL_DAYS = 7;
 
 type Mode = "new" | "join" | "individual";
 
@@ -29,6 +30,7 @@ export default function SignupFlow() {
   const [form, setForm] = useState(INITIAL);
   const [mode, setMode] = useState<Mode>("new");
   const [renewalSelected, setRenewalSelected] = useState(false);
+  const [trialSelected, setTrialSelected] = useState(false);
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,6 +40,8 @@ export default function SignupFlow() {
   const isJoin = mode === "join";
   const isIndividual = mode === "individual";
   const isRenewal = renewalSelected && (isJoin || isIndividual);
+  // L'essai est réservé à un nouveau compte particulier.
+  const isTrial = trialSelected && isIndividual && !renewalSelected;
   const looksLikeSiret = /^\d{14}$/.test(form.taxId.trim());
   const identifierLabel = form.country === "FR" || (isJoin && looksLikeSiret)
     ? "Code Société (Numéro SIRET)"
@@ -62,6 +66,7 @@ export default function SignupFlow() {
       if (plan) {
         setMode(plan.product === "employee" ? "join" : plan.product === "individual" ? "individual" : "new");
         setRenewalSelected(false);
+        setTrialSelected(false);
         setForm((prev) => ({ ...prev, plan: id }));
       }
     };
@@ -72,6 +77,7 @@ export default function SignupFlow() {
   function changeMode(next: Mode) {
     setMode(next);
     setRenewalSelected(false);
+    setTrialSelected(false);
     setError("");
     setLookup({ state: "idle" });
     setForm((prev) => {
@@ -142,22 +148,33 @@ export default function SignupFlow() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!acceptedTerms) {
-      setError("Vous devez accepter les conditions générales avant de continuer au paiement.");
+      setError("Vous devez accepter les conditions générales avant de continuer.");
       return;
     }
     if (!canSubmit) return;
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API}/api/signup${isRenewal ? "/renew" : ""}`, {
+      const path = isTrial ? "/trial" : isRenewal ? "/renew" : "";
+      const payload = isTrial
+        ? { email: form.email, name: form.name, country: form.country }
+        : isRenewal
+          ? { email: form.email, taxId: form.taxId, plan: form.plan }
+          : { ...form, simpleUser: isJoin || isIndividual };
+      const res = await fetch(`${API}/api/signup${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isRenewal ? { email: form.email, taxId: form.taxId, plan: form.plan } : { ...form, simpleUser: isJoin || isIndividual }),
+        body: JSON.stringify(payload),
       });
       const data = await readJsonResponse<{ tenantId?: string; checkoutUrl?: string; message?: string | string[] }>(res);
       if (!res.ok) {
         const msg = Array.isArray(data.message) ? data.message.join(" ") : data.message;
         throw new Error(msg ?? "L’inscription n’a pas pu aboutir. Vérifiez les informations saisies et réessayez.");
+      }
+      if (isTrial) {
+        if (!data.tenantId) throw new Error("L’essai n’a pas pu être créé. Réessayez dans un instant.");
+        window.location.href = `/success?tenantId=${encodeURIComponent(data.tenantId)}&trial=1`;
+        return;
       }
       if (!data.checkoutUrl) throw new Error("La page de paiement n’a pas pu être ouverte. Réessayez dans un instant.");
       window.location.href = data.checkoutUrl;
@@ -172,16 +189,24 @@ export default function SignupFlow() {
       <aside className="order" aria-label="Récapitulatif de votre commande">
         <h3>Votre commande</h3>
         <div className="order-line">
-          <span>Formule {selectedPlan.label}</span>
-          <strong className="num">{selectedPlan.price} <small>{selectedPlan.period}</small></strong>
+          <span>{isTrial ? "Essai gratuit" : `Formule ${selectedPlan.label}`}</span>
+          <strong className="num">
+            {isTrial ? <>Gratuit <small>{TRIAL_DAYS} jours</small></> : <>{selectedPlan.price} <small>{selectedPlan.period}</small></>}
+          </strong>
         </div>
-        <p className="muted">{selectedPlan.audience}</p>
+        <p className="muted">{isTrial ? "Pour tester l’application avec un compte particulier, sans paiement." : selectedPlan.audience}</p>
         <ul className="check-list">
           {INCLUDED.map((i) => <li key={i}>{i}</li>)}
         </ul>
 
-        <h4>Après le paiement</h4>
-        {isRenewal ? (
+        <h4>{isTrial ? "Après l’inscription" : "Après le paiement"}</h4>
+        {isTrial ? (
+          <ol className="steps">
+            <li>Votre accès particulier est créé.</li>
+            <li>Votre login et votre mot de passe temporaire arrivent par e-mail.</li>
+            <li>L’accès s’arrête au bout de {TRIAL_DAYS} jours.</li>
+          </ol>
+        ) : isRenewal ? (
           <p className="muted">Votre compte existant est conservé et ses dates d’accès sont prolongées après confirmation du paiement.</p>
         ) : (
           <ol className="steps">
@@ -339,14 +364,25 @@ export default function SignupFlow() {
         <fieldset className="group">
           <legend>3. Votre formule</legend>
           <div className="plan-options">
+            {isIndividual && !renewalSelected && (
+              <label className={`plan-option${isTrial ? " on" : ""}`}>
+                <input type="radio" name="plan" value="trial" checked={isTrial} onChange={() => setTrialSelected(true)} />
+                <span className="plan-name">Essai gratuit</span>
+                <span className="plan-price num">Gratuit <small>{TRIAL_DAYS} jours</small></span>
+                <span className="plan-aud">Un seul essai par adresse e-mail, sans carte bancaire.</span>
+              </label>
+            )}
             {visiblePlans.map((plan) => (
-              <label key={plan.id} className={`plan-option${form.plan === plan.id ? " on" : ""}`}>
+              <label key={plan.id} className={`plan-option${!isTrial && form.plan === plan.id ? " on" : ""}`}>
                 <input
                   type="radio"
                   name="plan"
                   value={plan.id}
-                  checked={form.plan === plan.id}
-                  onChange={set("plan")}
+                  checked={!isTrial && form.plan === plan.id}
+                  onChange={(e) => {
+                    setTrialSelected(false);
+                    set("plan")(e);
+                  }}
                 />
                 <span className="plan-name">{plan.label}</span>
                 <span className="plan-price num">{plan.price} <small>{plan.period}</small></span>
@@ -374,20 +410,23 @@ export default function SignupFlow() {
             }}
           />
           <span>
-            J’accepte les conditions générales d’utilisation et la politique de confidentialité. Je comprends que
-            l’abonnement est souscrit pour le service de gestion des notes de frais et peut être résilié selon les
-            modalités prévues dans le contrat.
+            J’accepte les conditions générales d’utilisation et la politique de confidentialité.{" "}
+            {isTrial
+              ? `Je comprends que l’essai dure ${TRIAL_DAYS} jours et qu’aucun paiement n’est prélevé.`
+              : "Je comprends que l’abonnement est souscrit pour le service de gestion des notes de frais et peut être résilié selon les modalités prévues dans le contrat."}
           </span>
         </label>
 
         {error && <p className="alert" role="alert">{error}</p>}
 
         <button className="btn btn-primary btn-block btn-lg" disabled={!canSubmit}>
-          {loading ? "Ouverture du paiement…" : `Payer ${selectedPlan.price} ${selectedPlan.period}`}
+          {isTrial
+            ? loading ? "Création de l’essai…" : `Commencer l’essai de ${TRIAL_DAYS} jours`
+            : loading ? "Ouverture du paiement…" : `Payer ${selectedPlan.price} ${selectedPlan.period}`}
         </button>
-        <p className="fineprint center">
+        {!isTrial && <p className="fineprint center">
           Vous serez redirigé vers la page de paiement sécurisée de Stripe.
-        </p>
+        </p>}
       </form>
     </div>
   );

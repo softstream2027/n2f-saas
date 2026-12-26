@@ -77,3 +77,9 @@ model ProvisioningJob {
 
   @@index([tenantId])
 }
+
+// Un seul essai gratuit par adresse e-mail, même si le Tenant est supprimé ensuite.
+model TrialUsage {
+  email     String   @id
+  createdAt DateTime @default(now())
+}

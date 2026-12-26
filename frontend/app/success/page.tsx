@@ -28,6 +28,7 @@ function Step({ state, title, text }: { state: StepState; title: string; text: s
 function SuccessContent() {
   const params = useSearchParams();
   const tenantId = params.get("tenantId");
+  const isTrial = params.get("trial") === "1";
   const apiUrl = resolveApiBase();
 
   const [status, setStatus] = useState("PROVISIONING");
@@ -113,8 +114,9 @@ function SuccessContent() {
       <>
         <h1>La création de votre espace n’a pas abouti</h1>
         <p className="lead">
-          Votre paiement a bien été reçu, mais l’espace n’a pas pu être finalisé. Contactez le support en indiquant
-          la référence ci-dessous : nous reprenons la création sans nouveau paiement.
+          {isTrial
+            ? "Votre essai n’a pas pu être finalisé. Contactez le support en indiquant la référence ci-dessous."
+            : "Votre paiement a bien été reçu, mais l’espace n’a pas pu être finalisé. Contactez le support en indiquant la référence ci-dessous : nous reprenons la création sans nouveau paiement."}
         </p>
         <p className="ref">Référence <span className="num">{tenantId}</span></p>
         <a className="btn btn-ghost" href="/">Retour à l’accueil</a>
@@ -138,15 +140,15 @@ function SuccessContent() {
         <h1>{waitingPayment ? "Confirmation du paiement en cours" : "Nous créons votre espace"}</h1>
         <p className="lead">Gardez cette page ouverte : elle se met à jour toute seule. Comptez 1 à 2 minutes.</p>
         <ol className="flow" aria-live="polite">
-          <Step
+          {!isTrial && <Step
             state={waitingPayment ? "active" : "done"}
             title="Paiement"
             text={waitingPayment ? "En attente de la confirmation de Stripe." : "Paiement confirmé."}
-          />
+          />}
           <Step
             state={waitingPayment ? "waiting" : "active"}
-            title="Société et comptabilité"
-            text="Création de la société, du plan comptable et de l’exercice fiscal."
+            title={isTrial ? "Compte d’essai" : "Société et comptabilité"}
+            text={isTrial ? "Préparation de votre compte particulier." : "Création de la société, du plan comptable et de l’exercice fiscal."}
           />
           <Step state="waiting" title="Accès" text="Création de votre utilisateur et envoi des identifiants par e-mail." />
         </ol>
