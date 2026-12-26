@@ -29,6 +29,20 @@ export class BillingService {
     return map[plan];
   }
 
+  /**
+   * Ferme les paiements encore ouverts d'un client. Renvoie false si un paiement a abouti :
+   * l'inscription doit alors être conservée.
+   */
+  async releaseUnpaidCheckout(customerId: string): Promise<boolean> {
+    const sessions = await this.stripe.checkout.sessions.list({ customer: customerId, limit: 100 });
+    if (sessions.data.some((s) => s.status === "complete")) return false;
+    for (const s of sessions.data) {
+      // Échoue si le paiement vient d'aboutir : l'erreur remonte et rien n'est supprimé.
+      if (s.status === "open") await this.stripe.checkout.sessions.expire(s.id);
+    }
+    return true;
+  }
+
   async createCheckoutSession(tenantId: string, plan: string, renewal = false) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },

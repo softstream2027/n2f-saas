@@ -154,6 +154,9 @@ export class TenantsService {
       },
     });
 
+    // Une demande précédente jamais payée ne doit pas bloquer un nouvel essai d'inscription.
+    await this.discardUnpaid(email);
+
     // 1. Conflit local : même login (toujours), ou même e-mail avec un abonnement encore en vie.
     const clash = await this.prisma.tenant.findFirst({
       where: {
@@ -200,6 +203,21 @@ export class TenantsService {
       await this.prisma.tenant.delete({ where: { id: tenant.id } }).catch(() => undefined);
       this.log.error(`Création de la session Stripe impossible : ${(e as Error).message}`);
       throw new ServiceUnavailableException("Le paiement est momentanément indisponible, réessayez dans un instant.");
+    }
+  }
+
+  private async discardUnpaid(email: string) {
+    const pending = await this.prisma.tenant.findMany({
+      where: { email, status: "PENDING_PAYMENT", stripeSubscriptionId: null, axelorUserId: null },
+      select: { id: true, stripeCustomerId: true },
+    });
+    for (const t of pending) {
+      try {
+        if (t.stripeCustomerId && !(await this.billing.releaseUnpaidCheckout(t.stripeCustomerId))) continue;
+        await this.prisma.tenant.delete({ where: { id: t.id } });
+      } catch (e) {
+        this.log.warn(`Demande non payée ${t.id} conservée : ${(e as Error).message}`);
+      }
     }
   }
 

@@ -466,7 +466,7 @@ export class ProvisioningProcessor extends WorkerHost {
       this.logger.error(`✗ Provisioning ${tenantId} (tentative ${job.attemptsMade + 1}) : ${message}`);
 
       await this.markJob(jobId, permanent || last ? "FAILED" : "RETRY", job.attemptsMade + 1, message);
-      if ((permanent || last) && !wasActive) {
+      if ((permanent || last) && !wasActive && !(await this.discardFailedTrial(tenantId))) {
         await this.prisma.tenant.update({
           where: { id: tenantId },
           data: { status: "FAILED", lastError: message.slice(0, 500) },
@@ -474,6 +474,27 @@ export class ProvisioningProcessor extends WorkerHost {
         // TODO : alerter l'équipe (e-mail / Slack)
       }
       throw error;
+    }
+  }
+
+  /**
+   * Essai en échec définitif sans compte Axelor : on efface la demande pour que la personne puisse recommencer.
+   * Une inscription payée, ou dont le compte existe, est toujours conservée. En cas de doute, on conserve.
+   */
+  private async discardFailedTrial(tenantId: string): Promise<boolean> {
+    try {
+      const t = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
+      if (!t || t.plan !== "particulier-trial" || t.axelorUserId || t.stripeSubscriptionId) return false;
+      if (await this.axelor.findUser(t.login)) return false;
+      await this.prisma.$transaction([
+        this.prisma.tenant.delete({ where: { id: t.id } }),
+        this.prisma.trialUsage.deleteMany({ where: { email: t.email } }),
+      ]);
+      this.logger.log(`Essai ${tenantId} supprimé : aucun compte créé`);
+      return true;
+    } catch (e) {
+      this.logger.warn(`Essai ${tenantId} conservé : ${(e as Error).message}`);
+      return false;
     }
   }
 

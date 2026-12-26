@@ -85,7 +85,15 @@ function SuccessContent() {
 
   let body: React.ReactNode;
 
-  if (!tenantId || notFound) {
+  if (isTrial && notFound) {
+    body = (
+      <>
+        <h1>Votre essai n’a pas pu être créé</h1>
+        <p className="lead">Aucun compte n’a été créé. Vous pouvez recommencer avec la même adresse e-mail.</p>
+        <a className="btn btn-primary" href="/#inscription">Recommencer l’essai</a>
+      </>
+    );
+  } else if (!tenantId || notFound) {
     body = (
       <>
         <h1>Inscription introuvable</h1>
