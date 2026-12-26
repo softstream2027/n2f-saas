@@ -23,6 +23,13 @@ function slug(name: string, max = 8): string {
   return s.padEnd(4, "X");
 }
 
+/** Localisation selon le pays d'inscription (codes présents dans Axelor). Français par défaut (FR, CH, TN…). */
+const LOCALIZATIONS: Record<string, string> = {
+  DE: "de-de", AT: "de-de",
+  IT: "it-it",
+  US: "en-us", GB: "en-us",
+};
+
 @Processor("provisioning")
 export class ProvisioningProcessor extends WorkerHost {
   private readonly logger = new Logger(ProvisioningProcessor.name);
@@ -133,6 +140,9 @@ export class ProvisioningProcessor extends WorkerHost {
       const currencyId = await this.axelor.currencyId(defaultCurrency);
 
       const groupId = await this.axelor.groupId(groupCode);
+      const localizationCode = LOCALIZATIONS[tenant.country] ?? "fr-fr";
+      const language = localizationCode.slice(0, 2);
+      const localizationId = await this.axelor.localizationId(localizationCode);
       const printingSettingsId = await this.axelor.printingSettingsId(
         this.config.get<string>("AXELOR_PRINTING_SETTINGS_NAME", "Default print settings"),
       );
@@ -175,6 +185,7 @@ export class ProvisioningProcessor extends WorkerHost {
               partnerId: partnerId as number,
               currencyId,
               printingSettingsId,
+              localizationId,
             });
             if (isIndividual) {
               createdIndividualCompany = true;
@@ -263,6 +274,8 @@ export class ProvisioningProcessor extends WorkerHost {
               partnerId: fixedPartnerId,
               employeeId: fixedEmployeeId,
               isBpmAdministrator: true,
+              language,
+              localizationId,
               activateOn: toAxelorDate(activateOn, this.validityType()),
               expiresOn: toAxelorDate(expiresOn, this.validityType())
             });
@@ -369,6 +382,8 @@ export class ProvisioningProcessor extends WorkerHost {
             companyId,
             groupId,
             partnerId: userPartnerId,
+            language,
+            localizationId,
             isBpmAdministrator: isJoin ? false : (isIndividual ? false : true),
             activateOn: toAxelorDate(activateOn, this.validityType()),
             expiresOn: toAxelorDate(expiresOn, this.validityType()),

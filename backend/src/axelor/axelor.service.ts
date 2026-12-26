@@ -11,6 +11,7 @@ const M = {
   partner: "com.axelor.apps.base.db.Partner",
   company: "com.axelor.apps.base.db.Company",
   currency: "com.axelor.apps.base.db.Currency",
+  localization: "com.axelor.apps.base.db.Localization",
   user: "com.axelor.auth.db.User",
   group: "com.axelor.auth.db.Group",
   printingSettings: "com.axelor.apps.base.db.PrintingSettings",
@@ -391,6 +392,12 @@ export class AxelorService {
     return id;
   }
 
+  async localizationId(code: string) {
+    const id = await this.findId(M.localization, "code", code);
+    if (!id) throw new Error(`Localisation "${code}" introuvable dans N2F`);
+    return id;
+  }
+
   async productId(code: string) {
     const id = await this.findId(M.product, "code", code);
     if (!id) throw new Error(`Produit N2F "${code}" introuvable`);
@@ -454,6 +461,7 @@ export class AxelorService {
     partnerId: number;
     currencyId: number;
     printingSettingsId: number;
+    localizationId: number;
   }) {
     return this.create(M.company, {
       name: input.name,
@@ -461,6 +469,7 @@ export class AxelorService {
       partner: { id: input.partnerId },
       currency: { id: input.currencyId },
       printingSettings: { id: input.printingSettingsId },
+      localization: { id: input.localizationId },
     });
   }
 
@@ -522,6 +531,8 @@ export class AxelorService {
     activateOn: string;
     expiresOn: string;
     plainPassword?: string;
+    language: string;
+    localizationId: number;
   }): Promise<{ userId: number; plainPassword: string }> {
     const plainPassword = input.plainPassword ?? generateTempPassword(16);
     const hashedPassword = shiroHashPassword(plainPassword);
@@ -530,7 +541,8 @@ export class AxelorService {
       code: input.login,
       name: input.name,
       email: input.email,
-      language: "fr",
+      language: input.language,
+      localization: { id: input.localizationId },
       group: { id: input.groupId },
       activeCompany: { id: input.companyId },
       companySet: [{ id: input.companyId }],
