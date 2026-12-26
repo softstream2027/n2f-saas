@@ -3,6 +3,7 @@ import axios, { AxiosInstance } from "axios";
 import { cfg } from "../config";
 import { shiroHashPassword } from "../core/shiro-hash";
 import { generateTempPassword } from "../core/password";
+import { AxelorSession } from "./axelor-session";
 
 type Json = Record<string, any>;
 
@@ -53,16 +54,11 @@ export class AxelorService {
     validateStatus: () => true,
   });
 
-  // Authentification Basic "directe" (sans session ni CSRF).
-  // Nécessite côté N2F : auth.local.basic-auth = indirect, direct
+  // Connexion par session (cookies + CSRF) : ne nécessite pas l'authentification Basic "directe".
+  private readonly session = new AxelorSession(this.http, cfg.axelor.username, cfg.axelor.password);
+
   private async call(method: "GET" | "POST" | "PUT", url: string, data?: Json): Promise<Json[]> {
-    const res = await this.http.request({
-      method,
-      url,
-      data,
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      auth: { username: cfg.axelor.username, password: cfg.axelor.password },
-    });
+    const res = await this.session.request({ method, url, data });
 
     if (res.status >= 400 || res.data?.status !== 0) {
       const detail = res.data?.data?.message ?? res.data?.data?.title ?? "";
@@ -274,12 +270,10 @@ export class AxelorService {
 
   /** Exécute une action serveur N2F (bouton de formulaire). /ws/action répond 200 même en cas d'erreur métier. */
   private async runAction(model: string, action: string, context: Json): Promise<Json[]> {
-    const res = await this.http.request({
+    const res = await this.session.request({
       method: "POST",
       url: "/ws/action",
       data: { model, action, data: { context } },
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      auth: { username: cfg.axelor.username, password: cfg.axelor.password },
       timeout: ACCOUNTING_ACTION_TIMEOUT_MS, // l'import du plan comptable dépasse 30 s
     });
     if (res.status >= 400 || res.data?.status !== 0) {
