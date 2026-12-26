@@ -392,10 +392,29 @@ export class AxelorService {
     return id;
   }
 
-  async localizationId(code: string) {
-    const id = await this.findId(M.localization, "code", code);
-    if (!id) throw new Error(`Localisation "${code}" introuvable dans N2F`);
-    return id;
+  /**
+   * Recherche sans tenir compte de la casse ni de "_" / "-". Une localisation absente ne doit pas bloquer
+   * la création d'un compte : on se replie alors sur le français.
+   */
+  async localizationId(code: string): Promise<number> {
+    const rows = await this.call("POST", `/ws/rest/${M.localization}/search`, {
+      offset: 0,
+      limit: 500,
+      fields: ["id", "code"],
+    });
+    const normalize = (value: unknown) => String(value ?? "").trim().toLowerCase().replace(/_/g, "-");
+    const find = (wanted: string) => rows.find((row) => normalize(row.code) === normalize(wanted))?.id;
+
+    const id = find(code);
+    if (id) return id;
+
+    const visible = rows.map((row) => row.code).join(", ") || "aucune";
+    const fallback = find("fr-fr");
+    if (!fallback) {
+      throw new Error(`Localisation "${code}" introuvable dans N2F. Codes visibles par le compte de service : ${visible}`);
+    }
+    this.log.warn(`Localisation "${code}" introuvable, "fr-fr" utilisée. Codes visibles : ${visible}`);
+    return fallback;
   }
 
   async productId(code: string) {
