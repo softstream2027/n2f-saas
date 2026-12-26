@@ -188,6 +188,7 @@ export class TenantsService {
         login,
         name,
         simpleUser: Boolean(dto.simpleUser),
+        language: dto.language ?? "fr",
       },
     });
 
@@ -247,6 +248,7 @@ export class TenantsService {
             login: email,
             name: dto.name,
             simpleUser: true,
+            language: dto.language ?? "fr",
             status: "PAID", // accepté par le worker ; aucun paiement n'est attendu
             currentPeriodEnd: new Date(Date.now() + TRIAL_DAYS * 24 * 3600 * 1000),
           },

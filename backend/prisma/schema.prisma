@@ -53,6 +53,7 @@ model Tenant {
   createdAt            DateTime     @default(now())
   updatedAt            DateTime     @updatedAt
   simpleUser Boolean @default(false)
+  language   String  @default("fr")
 
   @@index([email])
   @@index([status, createdAt])

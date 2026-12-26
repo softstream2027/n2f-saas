@@ -42,6 +42,10 @@ export class RegisterDto {
   @Length(2, 100, { message: "Le nom / prénom doit contenir entre 2 et 100 caractères." })
   name: string;
 
+  @IsOptional()
+  @IsIn(["fr", "de", "it", "en"], { message: "La langue sélectionnée est invalide." })
+  language?: string;
+
   // Le champ password n'est plus requis : le mot de passe est généré par Axelor et envoyé par e-mail.
   @IsIn(PLAN_KEYS as unknown as string[], { message: "Le plan sélectionné est invalide." })
   plan: string;
@@ -69,6 +73,10 @@ export class ConfirmDto {
 }
 
 export class RegisterTrialDto {
+  @IsOptional()
+  @IsIn(["fr", "de", "it", "en"], { message: "La langue sélectionnée est invalide." })
+  language?: string;
+
   @Transform(trim)
   @IsEmail({}, { message: "L'e-mail est invalide." })
   @MaxLength(180, { message: "L'e-mail ne doit pas dépasser 180 caractères." })

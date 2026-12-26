@@ -24,7 +24,8 @@ type Lookup =
   | { state: "notfound" }
   | { state: "error" };
 
-const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", name: "", plan: "enterprise-monthly" };
+const INITIAL = { companyName: "", taxId: "", country: "CH", email: "", name: "", plan: "enterprise-monthly", language: "fr" };
+const LANGUAGES = [["fr", "Français"], ["de", "Deutsch"], ["it", "Italiano"], ["en", "English"]] as const;
 
 /** Champs vides pour un type d'inscription. Le particulier a une société fixe, non affichée. */
 function emptyForm(mode: Mode, plan: string): typeof INITIAL {
@@ -167,7 +168,7 @@ export default function SignupFlow() {
     try {
       const path = isTrial ? "/trial" : isRenewal ? "/renew" : "";
       const payload = isTrial
-        ? { email: form.email, name: form.name, country: form.country }
+        ? { email: form.email, name: form.name, country: form.country, language: form.language }
         : isRenewal
           ? { email: form.email, taxId: form.taxId, plan: form.plan }
           : { ...form, simpleUser: isJoin || isIndividual };
@@ -346,6 +347,15 @@ export default function SignupFlow() {
                 onChange={set("name")}
               />
               <p className="field-help">Ce nom sera affiché dans Axelor.</p>
+            </div>}
+
+            {!isRenewal && <div className="field full">
+              <label htmlFor="language">Langue de l’application</label>
+              <select id="language" value={form.language} onChange={set("language")}>
+                {LANGUAGES.map(([code, label]) => (
+                  <option key={code} value={code}>{label}</option>
+                ))}
+              </select>
             </div>}
           </div>
         </fieldset>
